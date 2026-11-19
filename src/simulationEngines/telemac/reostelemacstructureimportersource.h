@@ -31,6 +31,7 @@ class ReosTelemacStructureImporterSource : public ReosStructureImporterSource
 
     virtual ReosStructureImporterSource *clone() const override;
     virtual ReosStructureImporter *createImporter() const override;
+    virtual ReosStructureSourceWritter *createWritter() const override;
     virtual ReosEncodedElement encode( const ReosHydraulicNetworkContext &context ) const override;
 
     void setReferenceTime( const QDateTime &referenceTime );
@@ -86,6 +87,21 @@ class ReosTelemacStructureImporter : public ReosStructureImporter
     mutable ReosMeshFrameData mMeshData;
 
     void loadGeometry() const;
+};
+
+class ReosTelemacSourceWritter : public ReosStructureSourceWritter
+{
+  public:
+    ReosTelemacSourceWritter( const QString mSteeringFilePath, const ReosHydraulicNetworkContext &context );
+    virtual ~ReosTelemacSourceWritter() = default;
+
+    bool writeGeometry( const QVector<QVector<int>> &boundaryVertices,
+                        const QVector<QVector<QVector<int>>> &holesVertices,
+                        const QVector<ReosBoundaryConditionVertices> &boundariesConditionsVertices,
+                        ReosMesh *mesh ) override;
+
+  private:
+    ReosTelemacSteeringFile mSteeringFile;
 };
 
 

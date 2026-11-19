@@ -221,7 +221,7 @@ ReosMeshFrameData ReosSelafin::loadMeshFrame( const QString &filePath, QList<int
   for ( int i = 0; i < variableNames.size(); ++i )
   {
     QString varName = variableNames.at( i );
-    if ( varName.contains( QStringLiteral( "BOTTOM" ) ) )
+    if ( varName.contains( QStringLiteral( "BOTTOM" ) ) || varName.contains( QStringLiteral( "FOND" ) ) )
     {
       QByteArray rawTime;
       readRawRecord( stream, rawTime );

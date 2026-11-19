@@ -508,11 +508,27 @@ ReosHydraulicSimulationResults *ReosTelemac2DSimulation::loadSimulationResults( 
 
 void ReosTelemac2DSimulation::removeResults( const QString &shemeId ) const
 {
-  QDir dir = simulationDir( shemeId );
-  if ( !dir.exists() )
-    return;
+  if ( mStructure->hasCapability( ReosHydraulicStructure2D::Structure2DCapability::DefinedExternally ) )
+  {
+    ReosTelemacSteeringFile steeringFile( mSteeringFilePath );
+    QFileInfo resultFileInfo( steeringFile.resultFileName() );
+    if ( resultFileInfo.exists() )
+      resultFileInfo.dir().remove( resultFileInfo.fileName() );
+  }
+  else
+  {
+    QDir dir = simulationDir( shemeId );
+    if ( !dir.exists() )
+      return;
 
-  dir.removeRecursively();
+    dir.removeRecursively();
+  }
+}
+
+
+ReosTimeWindow ReosTelemac2DSimulation::externalTimeWindow() const
+{
+  return mExternalTimeWindow;
 }
 
 void ReosTelemac2DSimulation::saveConfiguration( ReosHydraulicScheme *scheme ) const

@@ -89,6 +89,9 @@ class REOSCORE_EXPORT ReosHydraulicStructure2D : public ReosHydraulicNetworkElem
     //! Returns whether the structure supports the \a capability
     bool hasCapability( Structure2DCapability capability ) const;
 
+    //! Saves the stucture if editable and defined externally
+    bool saveStructure() SIP_SKIP;
+
     //! Returns a pointer to the time windows settings
     ReosTimeWindowSettings *timeWindowSettings() const;
 
@@ -406,6 +409,8 @@ class REOSCORE_EXPORT ReosHydraulicStructure2D : public ReosHydraulicNetworkElem
     ReosSimulationProcess *processFromScheme( const QString &schemeId ) const;
 
     int simulationIndexFromId( const QString &simId ) const;
+
+    QVector<ReosBoundaryConditionVertices> linkBoundaryToVertices() const;
 
     friend class ReoHydraulicStructure2DTest;
 };

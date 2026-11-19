@@ -67,6 +67,21 @@ class REOSCORE_EXPORT ReosStructureImporter
     ReosHydraulicNetwork *mNetWork = nullptr;
 };
 
+class ReosStructureSourceWritter
+{
+  public:
+    ReosStructureSourceWritter( const ReosHydraulicNetworkContext &context );
+    virtual ~ReosStructureSourceWritter() = default;
+
+    virtual bool writeGeometry( const QVector<QVector<int>> &boundaryVertices,
+                                const QVector<QVector<QVector<int>>> &holesVertices,
+                                const QVector<ReosBoundaryConditionVertices> &boundariesConditionsVertices,
+                                ReosMesh *mesh ) = 0;
+
+  protected:
+    ReosHydraulicNetwork *mNetWork = nullptr;
+};
+
 /**
  * Base class that is an interface that represent a source to import hydraulic structure from specific simulation engine.
  * An instance of this class can create a ReosStructureImporter that is used to import the hydraulic structure
@@ -116,6 +131,7 @@ class ReosStructureImporterSourceDummy : public ReosStructureImporterSource
     ReosStructureImporterSource *clone() const override;
     explicit ReosStructureImporterSourceDummy( const ReosEncodedElement &element );
     ReosStructureImporter *createImporter() const override;
+    ReosStructureSourceWritter *createWritter() const override;
     ReosEncodedElement encode( const ReosHydraulicNetworkContext & ) const override;
 
   private:

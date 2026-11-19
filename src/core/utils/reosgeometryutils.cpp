@@ -189,6 +189,19 @@ QPolygonF ReosGeometryUtils::polygonUnion( const QPolygonF &polygon1, const QPol
   return ret;
 }
 
+bool ReosGeometryUtils::isClockwise( const QPolygonF &polygon )
+{
+  //Apply Shoelace method
+  double sum = 0;
+  for ( int i = 0; i < polygon.count(); ++i )
+  {
+    const QPointF &p1 = polygon.at( i );
+    const QPointF &p2 = polygon.at( ( i + 1 ) % polygon.count() );
+    sum += ( p2.x() - p1.x() ) * ( p2.y() + p1.y() );
+  }
+  return sum > 0;
+}
+
 int ReosGeometryUtils::closestSegment( const QPointF &point, const QPolygonF &polyline )
 {
   const QgsGeometry poly( createQgsPolyline( polyline ) );

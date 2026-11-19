@@ -54,7 +54,10 @@ static double toDouble( const QString &strValue )
 
 ReosTelemacSteeringFile::ReosTelemacSteeringFile( const QString &path )
   : mPath( path )
-{}
+{
+  if ( QFileInfo( mPath ).exists() )
+    open();
+}
 
 //! function below is used to extract line that can be on several text line in the file.
 static QPair<QString, QString> extractLine( QTextStream &stream, bool &endOfFile )
@@ -473,4 +476,21 @@ QString ReosTelemacSteeringFile::geomFilePath() const
     return QString();
 
   return QFileInfo( mPath ).absoluteDir().absoluteFilePath( geomFileName() );
+}
+
+QString ReosTelemacSteeringFile::boundaryFilePath() const
+{
+  if ( mPath.isEmpty() )
+    return QString();
+
+  return QFileInfo( mPath ).absoluteDir().absoluteFilePath( boundaryFileName() );
+}
+
+
+QString ReosTelemacSteeringFile::resultFilePath() const
+{
+  if ( mPath.isEmpty() )
+    return QString();
+
+  return QFileInfo( mPath ).absoluteDir().absoluteFilePath( resultFileName() );
 }

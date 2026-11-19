@@ -34,7 +34,7 @@ class ReosTelemacSteeringFile
   public:
     ReosTelemacSteeringFile() = default;
     ReosTelemacSteeringFile( const QString &path );
-    void open();
+
     void save( const QString &path = QString() );
 
     const QString &path() const;
@@ -54,7 +54,11 @@ class ReosTelemacSteeringFile
     QString geomFilePath() const;
 
     QString resultFileName() const;
+    QString resultFilePath() const;
+
     QString boundaryFileName() const;
+    QString boundaryFilePath() const;
+
     QString boundaryLiquidFileName() const;
 
     const QDateTime referenceTime() const;
@@ -93,9 +97,9 @@ class ReosTelemacSteeringFile
     QString mPath;
     std::vector<std::unique_ptr<SteeringLine>> mLines;
     QMap<QString, SteeringLine *> mLinesMap;
+
+    void open();
 };
-
-
 
 
 #endif // REOSTELEMACSTEERINGFILE_H

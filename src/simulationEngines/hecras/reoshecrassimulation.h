@@ -206,6 +206,7 @@ class ReosHecRasStructureImporterSource : public ReosStructureImporterSource
     ReosHecRasStructureImporterSource *clone() const override;
     ReosEncodedElement encode( const ReosHydraulicNetworkContext &context ) const override;
     ReosHecRasStructureImporter *createImporter() const override;
+    ReosStructureSourceWritter *createWritter() const override { return nullptr; }
 
   private:
     QString mHecRasProjectFile;

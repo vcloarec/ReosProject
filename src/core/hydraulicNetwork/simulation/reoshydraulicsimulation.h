@@ -45,13 +45,8 @@ struct ReosHydraulicNetworkElementCompatibilty;
 #ifndef SIP_RUN
 struct ReosSimulationData
 {
-    struct BoundaryVertices
-    {
-        QVector<int> verticesIndex;
-        QPointer<ReosHydraulicStructureBoundaryCondition> boundaryCondition;
-    };
+    QVector<ReosBoundaryConditionVertices> boundaryVertices;
 
-    QVector<BoundaryVertices> boundaryVertices;
     QVector<QVector<QVector<int>>> holesVertices;
 
     ReosMeshData meshData;
@@ -199,7 +194,7 @@ class REOSCORE_EXPORT ReosHydraulicSimulation : public ReosDataObject SIP_ABSTRA
 
   protected:
     ReosHydraulicStructure2D *mStructure = nullptr;
-    QDir simulationDir( const QString &schemeId ) const;
+    virtual QDir simulationDir( const QString &schemeId ) const;
     virtual QString directoryName() const { return QString(); }
 
 #endif // No SIP_RUN

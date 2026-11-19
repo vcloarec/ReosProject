@@ -40,6 +40,12 @@ ReosStructureImporter *ReosTelemacStructureImporterSource::createImporter() cons
   return new ReosTelemacStructureImporter( mSteeringFilePath, mNetwork->context(), this );
 }
 
+ReosStructureSourceWritter *ReosTelemacStructureImporterSource::createWritter() const
+{
+  return new ReosTelemacSourceWritter( mSteeringFilePath, mNetwork->context() );
+}
+
+
 ReosEncodedElement ReosTelemacStructureImporterSource::encode( const ReosHydraulicNetworkContext &context ) const
 {
   return ReosEncodedElement( QStringLiteral( "Telemac importer" ) );
@@ -332,4 +338,22 @@ void ReosTelemacStructureImporter::loadGeometry() const
   }
   mMeshData.facesIndexes = mGeometryMesh->faces();
   mMeshData.hasZ = false;
+
+ReosTelemacSourceWritter::ReosTelemacSourceWritter( const QString steeringFilePath, const ReosHydraulicNetworkContext &context )
+  : ReosStructureSourceWritter( context )
+  , mSteeringFile( steeringFilePath )
+{}
+
+bool ReosTelemacSourceWritter::writeGeometry( const QVector<QVector<int>> &boundaryVertices,
+                                              const QVector<QVector<QVector<int>>> &holesVertices,
+                                              const QVector<ReosBoundaryConditionVertices> &boundariesConditionsVertices,
+                                              ReosMesh *mesh )
+{
+  const QString geomFilePath = mSteeringFile.geomFilePath();
+  const QFileInfo geomFileInfo( geomFilePath );
+
+  ReosTelemacBoundaries boundaries( mesh, boundariesConditionsVertices );
+
+  return ( ReosSelafin::writeMeshFrame( geomFilePath, mesh, boundaries.ipobo( mesh ), true )
+           && boundaries.saveToFile( mSteeringFile.boundaryFilePath() ) );
 }

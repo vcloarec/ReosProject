@@ -17,6 +17,7 @@ SET(REOS_TELEMAC_SOURCES
 )
 
 SET(REOS_TELEMAC_HEADERS
+    reostelemac.h
     reostelemac2dsimulation.h
     reostelemac2dsimulationresults.h
     reostelemac2dinitialcondition.h

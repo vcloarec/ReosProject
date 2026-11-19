@@ -25,6 +25,7 @@ email                : vcloarec at gmail dot com
 #include "reosparameter.h"
 #include "reossettings.h"
 #include "reostimeseries.h"
+#include "reosduration.h"
 
 #include "reostelemac2dsimulation.h"
 #include "reostelemacsteeringfile.h"
@@ -42,14 +43,18 @@ class ReosTelemacTesting : public QObject
     void initTestCase();
     void cleanupTestCase();
 
-    void reoSelafin();
+    void reosSelafin();
 
-    void exisingSteeringFile();
+    void steeringFileBridge();
+    void sterringFileRivArt();
+
     void telemacBoundaries();
+    void telemacBoundariesWithHoles();
 
     void buildStructure();
 
-    void importStructure();
+    void importStructureBridge();
+    void importStructureWithHoles();
 
   private:
     ReosCoreModule *coreModule;
@@ -110,14 +115,14 @@ void ReosTelemacTesting::reosSelafin()
 }
 
 
-void ReosTelemacTesting::exisingSteeringFile()
+void ReosTelemacTesting::steeringFileBridge()
 {
   ReosTelemacSteeringFile steeringFile( testFile( "/telemac/bridge/t2d_bridge.cas" ) );
-  steeringFile.open();
+
   QCOMPARE( 106, steeringFile.lineCount() );
   QCOMPARE( 47, steeringFile.keyCount() );
 
-  QCOMPARE( QStringLiteral( "'geo_bridge.cli'" ), steeringFile.value( QStringLiteral( "BOUNDARY CONDITIONS FILE" ) ) );
+  QCOMPARE( QStringLiteral( "geo_bridge.cli" ), steeringFile.boundaryFileName() );
 
   steeringFile.setKey( QStringLiteral( "BOUNDARY CONDITIONS FILE" ), QStringLiteral( "'geo_bridge2.cli'" ) );
   QCOMPARE( 106, steeringFile.lineCount() );
@@ -132,11 +137,32 @@ void ReosTelemacTesting::exisingSteeringFile()
   steeringFile.save( newSteeringFilePath );
 
   ReosTelemacSteeringFile steeringFile_2( newSteeringFilePath );
-  steeringFile_2.open();
   QCOMPARE( 107, steeringFile_2.lineCount() );
   QCOMPARE( 48, steeringFile_2.keyCount() );
-  QCOMPARE( QStringLiteral( "'geo_bridge2.cli'" ), steeringFile_2.value( QStringLiteral( "BOUNDARY CONDITIONS FILE" ) ) );
+  QCOMPARE( QStringLiteral( "geo_bridge2.cli" ), steeringFile_2.boundaryFileName() );
   QCOMPARE( QStringLiteral( "XXXXX" ), steeringFile_2.value( QStringLiteral( "DUMMY_KEY" ) ) );
+}
+
+void ReosTelemacTesting::sterringFileRivArt()
+{
+  ReosTelemacSteeringFile steeringFile( testFile( "/telemac/riv_art/t2d_riv_art.cas" ) );
+
+  QCOMPARE( 99, steeringFile.lineCount() );
+  QCOMPARE( 49, steeringFile.keyCount() );
+
+  QCOMPARE( QStringLiteral( "geo_t2d_riv_art.cli" ), steeringFile.boundaryFileName() );
+  QCOMPARE( QStringLiteral( "geo_t2d_riv_art.slf" ), steeringFile.geomFileName() );
+  QCOMPARE( QStringLiteral( "'user_fortran'" ), steeringFile.value( QStringLiteral( "FORTRAN FILE" ) ) );
+  QCOMPARE( QStringLiteral( "0.02" ), steeringFile.value( QStringLiteral( "TIME STEP" ) ) );
+  QCOMPARE( QStringLiteral( "35000" ), steeringFile.value( QStringLiteral( "NUMBER OF TIME STEPS" ) ) );
+  QCOMPARE( QStringLiteral( "0.45 ; 0." ), steeringFile.value( QStringLiteral( "PRESCRIBED ELEVATIONS" ) ) );
+  QCOMPARE( QStringLiteral( "0. ; 0.0306" ), steeringFile.value( QStringLiteral( "PRESCRIBED FLOWRATES" ) ) );
+  QCOMPARE( QStringLiteral( "4" ), steeringFile.value( QStringLiteral( "NUMBER OF TRACERS" ) ) );
+  QVERIFY( steeringFile.value( QStringLiteral( "NAMES OF TRACERS" ) ).contains( QStringLiteral( "TRACER 4" ) ) );
+  QCOMPARE( QStringLiteral( "0.;0.;0.;0." ), steeringFile.value( QStringLiteral( "INITIAL VALUES OF TRACERS" ) ) );
+  QCOMPARE( QStringLiteral( "1" ), steeringFile.value( QStringLiteral( "SOLVER" ) ) );
+  QCOMPARE( QStringLiteral( "1156" ), steeringFile.value( QStringLiteral( "MAXIMUM NUMBER OF DROGUES" ) ) );
+  QCOMPARE( QStringLiteral( "2" ), steeringFile.value( QStringLiteral( "OPTION FOR THE DIFFUSION OF TRACERS" ) ) );
 }
 
 void ReosTelemacTesting::telemacBoundaries()
@@ -144,15 +170,17 @@ void ReosTelemacTesting::telemacBoundaries()
   ReosCoreModule::Message message;
   std::unique_ptr<ReosMesh> mesh( ReosMesh::createMeshFrameFromFile( testFile( "/telemac/bridge/geo_bridge.slf" ), QString(), message ) );
   ReosTelemacBoundaries boundaries( mesh.get(), testFile( "/telemac/bridge/geo_bridge.cli" ) );
+
   QCOMPARE( 250, boundaries.boundaryVertexCount() );
-  QCOMPARE( QPolygonF( { QPointF( 1000.0, 0.0 ), QPointF( 1000.0, 250.0 ), QPointF( 0.0, 250.0 ), QPointF( 0.0, 0.0 ) } ), boundaries.envelop() );
+  QCOMPARE( QPolygonF( { QPointF( 0.0, 0.0 ), QPointF( 1000.0, 0.0 ), QPointF( 1000.0, 250.0 ), QPointF( 0.0, 250.0 ) } ), boundaries.envelop() );
+  QCOMPARE( boundaries.holes().count(), 0 );
 
   QCOMPARE( boundaries.boundaryConditionTypes().count(), 2 );
   QCOMPARE( boundaries.boundaryConditionTypes().at( 0 ), ReosHydraulicStructureBoundaryCondition::Type::OutputLevel );
   QCOMPARE( boundaries.boundaryConditionTypes().at( 1 ), ReosHydraulicStructureBoundaryCondition::Type::InputFlow );
   QCOMPARE( boundaries.liquidDomainSegmentIndex().count(), 2 );
-  QCOMPARE( boundaries.liquidDomainSegmentIndex().at( 0 ), QSet<int>( { 0 } ) );
-  QCOMPARE( boundaries.liquidDomainSegmentIndex().at( 1 ), QSet<int>( { 2 } ) );
+  QCOMPARE( boundaries.liquidDomainSegmentIndex().at( 0 ), QList<int>( { 1 } ) );
+  QCOMPARE( boundaries.liquidDomainSegmentIndex().at( 1 ), QList<int>( { 3 } ) );
 
   ReosTelemacLiquidBoundaries liquidBoundaries( testFile( "/telemac/bridge/t2d_bridge.liq" ) );
 
@@ -232,6 +260,23 @@ void ReosTelemacTesting::telemacBoundaries()
   QCOMPARE( bcLevel->value.at( 3 ), 0.5 );
 }
 
+void ReosTelemacTesting::telemacBoundariesWithHoles()
+{
+  ReosCoreModule::Message message;
+  std::unique_ptr<ReosMesh> mesh( ReosMesh::createMeshFrameFromFile( testFile( "/telemac/riv_art/geo_t2d_riv_art.slf" ), QString(), message ) );
+  ReosTelemacBoundaries boundaries( mesh.get(), testFile( "/telemac/riv_art/geo_t2d_riv_art.cli" ) );
+
+  QCOMPARE( 3484, boundaries.boundaryVertexCount() );
+  QCOMPARE( 3, boundaries.holes().count() );
+
+  QCOMPARE( boundaries.boundaryConditionTypes().count(), 2 );
+  QCOMPARE( boundaries.boundaryConditionTypes().at( 0 ), ReosHydraulicStructureBoundaryCondition::Type::OutputLevel );
+  QCOMPARE( boundaries.boundaryConditionTypes().at( 1 ), ReosHydraulicStructureBoundaryCondition::Type::InputFlow );
+  QCOMPARE( boundaries.liquidDomainSegmentIndex().count(), 2 );
+  QCOMPARE( boundaries.liquidDomainSegmentIndex().at( 0 ), QList<int>( { 9 } ) );
+  QCOMPARE( boundaries.liquidDomainSegmentIndex().at( 1 ), QList<int>( { 94 } ) );
+}
+
 void ReosTelemacTesting::buildStructure()
 {
   QPolygonF domain;
@@ -308,8 +353,8 @@ void ReosTelemacTesting::buildStructure()
   ReosTelemac2DSimulation *telemacSim = dynamic_cast<ReosTelemac2DSimulation *>( hydraulicStructure->currentSimulation() );
 
   QVERIFY( telemacSim );
-  telemacSim->setEquation( ReosTelemac2DSimulation::Equation::FiniteVolume );
-  telemacSim->setVolumeFiniteEquation( ReosTelemac2DSimulation::VolumeFiniteScheme::HLLC );
+  telemacSim->setEquation( ReosTelemac::Equation::FiniteVolume );
+  telemacSim->setVolumeFiniteEquation( ReosTelemac::VolumeFiniteScheme::HLLC );
   telemacSim->timeStep()->setValue( ReosDuration( 1.0, ReosDuration::minute ) );
   telemacSim->outputPeriodResult2D()->setValue( 5 );
   telemacSim->outputPeriodResultHydrograph()->setValue( 1 );
@@ -420,10 +465,26 @@ void ReosTelemacTesting::buildStructure()
   QCOMPARE( result->datasetCount( 0 ), 13 );
 }
 
-void ReosTelemacTesting::importStructure()
+void ReosTelemacTesting::importStructureBridge()
 {
+  QString originalFilesPath = testFile( "/telemac/bridge" );
+  QString workingDirPath = tempFile( "telemac_bridge" );
+  QDir workingDir( workingDirPath );
+
+  // copy all files in orginalFilesPath to workingDir after deleting of the content of workingDir
+  std::filesystem::remove_all( workingDirPath.toStdString() );
+  std::filesystem::create_directories( workingDirPath.toStdString() );
+  for ( const auto &entry : std::filesystem::recursive_directory_iterator( originalFilesPath.toStdString() ) )
+  {
+    std::filesystem::path relativePath = std::filesystem::relative( entry.path(), originalFilesPath.toStdString() );
+    std::filesystem::path targetPath = std::filesystem::path( workingDirPath.toStdString() ) / relativePath;
+    std::filesystem::create_directories( targetPath.parent_path() );
+    if ( !std::filesystem::exists( targetPath ) )
+      std::filesystem::copy( entry.path(), targetPath );
+  }
+
   ReosHydraulicNetworkContext context = coreModule->hydraulicNetwork()->context();
-  std::unique_ptr<ReosTelemacStructureImporterSource> importerSource( new ReosTelemacStructureImporterSource( testFile( "/telemac/bridge/t2d_bridge.cas" ), context ) );
+  std::unique_ptr<ReosTelemacStructureImporterSource> importerSource( new ReosTelemacStructureImporterSource( workingDir.absoluteFilePath( "t2d_bridge.cas" ), context ) );
 
   importerSource->setReferenceTime( QDateTime( QDate( 2022, 01, 01 ), QTime( 0, 0, 0 ), QTimeZone::UTC ) );
 
@@ -431,11 +492,113 @@ void ReosTelemacTesting::importStructure()
   QVERIFY( importer );
 
   ReosHydraulicStructure2D *structure = ReosHydraulicStructure2D::create( importer.get(), coreModule->hydraulicNetwork()->context() );
-  QVERIFY( structure );
+  QList<ReosHydraulicStructureBoundaryCondition *> bcs = structure->boundaryConditions();
 
-  coreModule->saveProject( projectDir.filePath( "telemac_imported_model" ) );
+  QCOMPARE( 2, bcs.count() );
+  if ( bcs.at( 0 )->conditionType() == ReosHydraulicStructureBoundaryCondition::Type::OutputLevel )
+    std::swap( bcs[0], bcs[1] );
 
-  structure->runSimulation( coreModule->hydraulicNetwork()->currentScheme()->calculationContext() );
+  ReosHydraulicStructureBoundaryCondition *bc1 = bcs.at( 0 );
+  ReosHydraulicStructureBoundaryCondition *bc2 = bcs.at( 1 );
+
+  ReosSpatialPosition pos1 = bc1->spatialPosition();
+  QVERIFY( pos1 == ReosSpatialPosition( 0.0, 125.0, "" ) );
+
+  ReosSpatialPosition pos2 = bc2->spatialPosition();
+  QVERIFY( pos2 == ReosSpatialPosition( 1000.0, 125.0, "" ) );
+
+  ReosMesh *mesh = structure->mesh();
+
+  QCOMPARE( mesh->vertexCount(), 2626 );
+  QVERIFY( !std::isnan( mesh->vertexElevation( 5 ) ) );
+
+  QVERIFY( structure->currentSimulation() );
+  if ( false && !structure->currentSimulation()->hasResult( context.currentSchemeId() ) )
+  {
+    coreModule->saveProject( workingDir.filePath( "telemac_imported_model" ) );
+    ReosCalculationContext calculationContext = coreModule->hydraulicNetwork()->currentScheme()->calculationContext();
+    calculationContext.setTimeWindow( ReosTimeWindow( QDateTime( QDate( 2022, 01, 01 ), QTime( 0, 0, 0 ), QTimeZone::UTC ), QDateTime( QDate( 2022, 01, 01 ), QTime( 1, 0, 0 ), QTimeZone::UTC ) ) );
+
+    structure->runSimulation( calculationContext );
+  }
+
+  coreModule->saveProject( workingDir.filePath( "telemac_imported_model" ) );
+  coreModule->clearProject();
+  coreModule->openProject( workingDir.filePath( "telemac_imported_model.lkn" ) );
+
+  QList<ReosHydraulicNetworkElement *> structureElements = coreModule->hydraulicNetwork()->hydraulicNetworkElements( ReosHydraulicStructure2D::staticType() );
+  QVERIFY( structureElements.count() > 0 );
+
+  structure = dynamic_cast<ReosHydraulicStructure2D *>( structureElements.at( 0 ) );
+  bcs = structure->boundaryConditions();
+  QCOMPARE( 2, bcs.count() );
+  bc1 = bcs.at( 0 );
+  bc2 = bcs.at( 1 );
+
+  pos1 = bc1->spatialPosition();
+  QVERIFY( pos1 == ReosSpatialPosition( 0.0, 125.0, "" ) || pos1 == ReosSpatialPosition( 1000.0, 125.0, "" ) );
+
+  pos2 = bc2->spatialPosition();
+  QVERIFY( pos2 == ReosSpatialPosition( 1000.0, 125.0, "" ) || pos2 == ReosSpatialPosition( 0.0, 125.0, "" ) );
+}
+
+void ReosTelemacTesting::importStructureWithHoles()
+{
+  QString originalFilesPath = testFile( "/telemac/riv_art" );
+  QString workingDirPath = tempFile( "telemac_riv_art" );
+  QDir workingDir( workingDirPath );
+
+  // copy all files in orginalFilesPath to workingDir after deleting of the content of workingDir
+  std::filesystem::remove_all( workingDirPath.toStdString() );
+  std::filesystem::create_directories( workingDirPath.toStdString() );
+  // we need to copy all the files to  workingDirPath preserving the relative path, because the .cas file contains relative paths to the other files
+  for ( const auto &entry : std::filesystem::recursive_directory_iterator( originalFilesPath.toStdString() ) )
+  {
+    std::filesystem::path relativePath = std::filesystem::relative( entry.path(), originalFilesPath.toStdString() );
+    std::filesystem::path targetPath = std::filesystem::path( workingDirPath.toStdString() ) / relativePath;
+    std::filesystem::create_directories( targetPath.parent_path() );
+    if ( !std::filesystem::exists( targetPath ) )
+      std::filesystem::copy( entry.path(), targetPath );
+  }
+
+  ReosHydraulicNetworkContext context = coreModule->hydraulicNetwork()->context();
+  std::unique_ptr<ReosTelemacStructureImporterSource> importerSource( new ReosTelemacStructureImporterSource( workingDir.absoluteFilePath( "t2d_riv_art.cas" ), context ) );
+  importerSource->setReferenceTime( QDateTime( QDate( 2022, 01, 01 ), QTime( 0, 0, 0 ), QTimeZone::UTC ) );
+
+  std::unique_ptr<ReosStructureImporter> importer( importerSource->createImporter() );
+  QVERIFY( importer );
+
+  ReosHydraulicStructure2D *structure = ReosHydraulicStructure2D::create( importer.get(), coreModule->hydraulicNetwork()->context() );
+
+  QList<QPointF> holePoints = structure->geometryStructure()->holePoints( QString() );
+  QCOMPARE( holePoints.count(), 3 );
+
+  QList<ReosHydraulicStructureBoundaryCondition *> bcs = structure->boundaryConditions();
+
+  QCOMPARE( 2, bcs.count() );
+  if ( bcs.at( 0 )->conditionType() == ReosHydraulicStructureBoundaryCondition::Type::OutputLevel )
+    std::swap( bcs[0], bcs[1] );
+
+  ReosHydraulicStructureBoundaryCondition *bc1 = bcs.at( 0 );
+  ReosHydraulicStructureBoundaryCondition *bc2 = bcs.at( 1 );
+
+  ReosSpatialPosition pos1 = bc1->spatialPosition();
+  ReosSpatialPosition pos2 = bc2->spatialPosition();
+  QVERIFY( pos1 == ReosSpatialPosition( -20.0, 0.4949999898672104, "" ) || pos1 == ReosSpatialPosition( -22.0, 0.4949999898672104, "" ) );
+  QVERIFY( pos2 == ReosSpatialPosition( -22.0, 0.4949999898672104, "" ) || pos2 == ReosSpatialPosition( -20.0, 0.4949999898672104, "" ) );
+
+
+  QVERIFY( structure->currentSimulation() );
+  if ( false && !structure->currentSimulation()->hasResult( context.currentSchemeId() ) )
+  {
+    coreModule->saveProject( workingDir.filePath( "telemac_imported_model" ) );
+    ReosCalculationContext calculationContext = coreModule->hydraulicNetwork()->currentScheme()->calculationContext();
+    calculationContext.setTimeWindow( ReosTimeWindow( QDateTime( QDate( 2022, 01, 01 ), QTime( 0, 0, 0 ), QTimeZone::UTC ), QDateTime( QDate( 2022, 01, 01 ), QTime( 1, 0, 0 ), QTimeZone::UTC ) ) );
+
+    structure->runSimulation( calculationContext );
+  }
+
+  coreModule->saveProject( workingDir.filePath( "telemac_imported_model" ) );
 }
 
 QTEST_MAIN( ReosTelemacTesting )

@@ -43,6 +43,15 @@ class ReosGisEngine;
 class ReosMeshDatasetSource;
 class ReosMesh;
 class ReosColorShaderSettings;
+class ReosHydraulicStructureBoundaryCondition;
+
+
+struct ReosBoundaryConditionVertices
+{
+    QVector<int> verticesIndex;
+    QPointer<ReosHydraulicStructureBoundaryCondition> boundaryCondition;
+};
+
 
 class ReosMeshQualityChecker : public ReosProcess
 {

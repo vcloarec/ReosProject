@@ -54,6 +54,8 @@ class REOSCORE_EXPORT ReosGeometryUtils
     static QPolygonF polygonCutByPolygons( const QPolygonF &polygon1, const QList<QPolygonF> &polygons );
     static QPolygonF polygonUnion( const QPolygonF &polygon1, const QPolygonF &polygon2 );
 
+    static bool isClockwise( const QPolygonF &polygon );
+
     //! Return the second vertex's index of the closest segment of \a polyline from \a point, returns -1 if none
     static int closestSegment( const QPointF &point, const QPolygonF &polyline );
 

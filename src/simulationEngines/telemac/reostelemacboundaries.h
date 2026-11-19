@@ -20,26 +20,12 @@
 #include <QPolygonF>
 #include "reoshydraulicstructureboundarycondition.h"
 #include "reostimeseries.h"
+#include "reosmesh.h"
 
-class ReosMesh;
 
 class ReosTelemacBoundaries
 {
   public:
-    ReosTelemacBoundaries() = default;
-    ReosTelemacBoundaries( ReosMesh *mesh, const QString &boudaryFilePath = QString() );
-
-    int boundaryVertexCount() const;
-    QList<int> boundaryVertexIndexes() const;
-    QPolygonF envelop() const;
-
-    QList<ReosHydraulicStructureBoundaryCondition::Type> boundaryConditionTypes() const;
-    QList<QSet<int>> liquidDomainSegmentIndex() const;
-
-    QVector<QVector<int>> boundarySegmentVertices() const;
-    QVector<QVector<QVector<int>>> holeSegmentVertices() const;
-
-  private:
     struct TelemacBoundaryLine
     {
         int LIHBOR = 2;
@@ -48,7 +34,7 @@ class ReosTelemacBoundaries
 
         int LITBOR = 2;
 
-        int vertIndex;
+        int vertIndex = -1;
 
         bool isSolidBoundary() const { return LIHBOR == 2 && LIUBOR == 2 && LIVBOR == 2; }
         bool isSameBoundary( const TelemacBoundaryLine &other ) const { return LIHBOR == other.LIHBOR && LIUBOR == other.LIUBOR && LIVBOR == other.LIVBOR && LITBOR == other.LITBOR; }
@@ -64,20 +50,51 @@ class ReosTelemacBoundaries
         }
     };
 
-    ReosMesh *mMesh = nullptr;
+    ReosTelemacBoundaries() = default;
+    ReosTelemacBoundaries( ReosMesh *mesh, const QString &boudaryFilePath );
+    ReosTelemacBoundaries( ReosMesh *mesh, QVector<ReosBoundaryConditionVertices> boundariesVertices );
+
+    bool saveToFile( const QString &boudaryFilePath ) const;
+
+    static void createBoundaries( ReosMesh *mesh, const QString &boudaryFilePath, const QVector< QVector<int>> boundariesVertices, const QList<ReosHydraulicStructureBoundaryCondition *> &reosBoundary );
+
+    int boundaryVertexCount() const;
+    QList<int> boundaryVertexIndexes() const;
+    QPolygonF envelop() const;
+    QList<QPolygonF> holes() const;
+
+    QList<ReosHydraulicStructureBoundaryCondition::Type> boundaryConditionTypes() const;
+    QList<QList<int> > liquidDomainSegmentIndex() const;
+
+    QVector<QVector<int>> boundarySegmentVertices() const;
+    QVector<QVector<QVector<int>>> holeSegmentVertices() const;
+
+    QVector<int> ipobo( ReosMesh *mesh );
+
+  private:
     QString mBoundaryFilePath;
-    QList<int> mExteriorVerticesIndex;
-    QList<QList<int>> mHolesVerticesIndex;
     QPolygonF mEnvelop;
+    QList<QPolygonF> mHoles;
     QList<TelemacBoundaryLine> mTelemacBoundaryVertex;
     QList<ReosHydraulicStructureBoundaryCondition::Type> mBoundaryConditionTypes;
     QList<QSet<int>> mLiquidDomainSegmentIndex;
     QVector<QVector<int>> mBoundarySegmentVertices;
     QVector<QVector<QVector<int>>> mHoleSegmentVertices;
 
-    void populateTelemacBoundaryVertexFromFile();
-    void resolveExteriorAndHoles();
-    void populateEnvelopFromTelemacBoundaryVertex();
+    static QList<TelemacBoundaryLine> populateTelemacBoundaryVertexFromFile( const QString &boundaryFilePath, QMap<int, int> &verticesToTelemacIndex );
+    static void resolveExteriorAndHoles( ReosMesh *mesh, const QList<int> &allVertices, QList<TelemacBoundaryLine> &telemacBoundary, QList<int> &exteriorVertices, QList<QList<int> > &holesVertices );
+    static void populateEnvelopFromTelemacBoundaryVertex(
+      ReosMesh *mesh,
+      const QList<TelemacBoundaryLine> &telemacVertices,
+      const QList<int> &exteriorVertices,
+      const QList<QList<int> > &holesVertices,
+      const QMap<int, int> &verticesToTelemacIndex,
+      QVector<QVector<int>> &boundarySegmentVertices,
+      QVector<QVector<QVector<int>>> &holesSegmentVertices,
+      QList<ReosHydraulicStructureBoundaryCondition::Type> &boundaryConditionTypes,
+      QList<QSet<int> > &liquidDomainSegmentIndex,
+      QPolygonF &envelop,
+      QList<QPolygonF> &holesEvelops );
 };
 
 
