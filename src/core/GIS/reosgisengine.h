@@ -181,7 +181,7 @@ class REOSCORE_EXPORT ReosGisEngine : public ReosModule
     ReosDigitalElevationModelRaster *getRasterDigitalElevationModel( const QString &layerId ) const SIP_SKIP;
 
     //! Returns a pointer to a Mesh Digitial Elevation Model corresponding to \a layerId, caller take ownership. Returns nullptr if layer is not registered as DEM
-    ReosDigitalElevationModel *getMeshDigitalElevationModelFrom( const QString &layerId, const QString zDataset ) const SIP_SKIP;
+    ReosDigitalElevationModel *getMeshDigitalElevationModel( const QString &layerId, const QString zDataset ) const SIP_SKIP;
 
     //! Returns the list of layer Ids that are registered as Digital Elevation Model with associated name
     QMap<QString, QString> digitalElevationModelRasterList() const SIP_SKIP;

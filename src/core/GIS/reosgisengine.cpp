@@ -514,27 +514,18 @@ ReosDigitalElevationModelRaster *ReosGisEngine::getRasterDigitalElevationModel( 
   return nullptr;
 }
 
-ReosDigitalElevationModel *ReosGisEngine::getDigitalElevationModelFromRaster( const QString &layerId ) const
+ReosDigitalElevationModelRaster *ReosGisEngine::getDigitalElevationModelFromRaster( const QString &layerId ) const
 {
   QgsMapLayer *layer = QgsProject::instance()->mapLayer( layerId );
 
-  switch ( layer->type() )
+  QgsRasterLayer *rl = qobject_cast<QgsRasterLayer *>( layer );
+  if ( rl )
   {
-    case Qgis::LayerType::Raster:
-    {
-      QgsRasterLayer *rl = qobject_cast<QgsRasterLayer *>( layer );
-      if ( rl )
-      {
-        QgsCoordinateTransformContext transformContext = QgsProject::instance()->transformContext();
-        return ReosDigitalElevationModelFactory::createDEM( rl, transformContext );
-      }
-      break;
-    }
-    case Qgis::LayerType::Mesh:
-    {
-      break;
-    }
+    QgsCoordinateTransformContext transformContext = QgsProject::instance()->transformContext();
+    return ReosDigitalElevationModelFactory::createDEM( rl, transformContext );
   }
+
+  return nullptr;
 }
 
 ReosDigitalElevationModel *ReosGisEngine::getDigitalElevationModelFromMesh( const QString &layerId, const QString zDataset ) const
