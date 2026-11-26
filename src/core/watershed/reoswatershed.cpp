@@ -1063,7 +1063,7 @@ void ReosWatershed::calculateConcentrationTime()
 void ReosWatershed::calculateAverageElevation()
 {
   ReosGisEngine *gisEngine = geographicalContext();
-  std::unique_ptr<ReosDigitalElevationModel> dem;
+  std::unique_ptr<ReosDigitalElevationModelRaster> dem;
   dem.reset( gisEngine->getTopDigitalElevationModel() );
 
   if ( !dem )

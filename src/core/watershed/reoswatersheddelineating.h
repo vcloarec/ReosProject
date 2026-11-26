@@ -37,13 +37,13 @@ class ReosWatershedDelineatingProcess : public ReosProcess
     Q_OBJECT
   public:
     ReosWatershedDelineatingProcess(
-      ReosDigitalElevationModel *dem, const ReosMapExtent &mapExtent, const QPolygonF &downtreamLine, const QString &downstreamLineCrs, const QList<QPolygonF> &burningLines, bool calculateAverageElevation = false
+      ReosDigitalElevationModelRaster *dem, const ReosMapExtent &mapExtent, const QPolygonF &downtreamLine, const QString &downstreamLineCrs, const QList<QPolygonF> &burningLines, bool calculateAverageElevation = false
     );
 
     ReosWatershedDelineatingProcess( ReosWatershed *downstreamWatershed, const QPolygonF &downstreamLine, const QString &downstreamLineCrs, const QString &layerId, bool calculateAverageElevation = false );
 
     ReosWatershedDelineatingProcess(
-      ReosDigitalElevationModel *dem,
+      ReosDigitalElevationModelRaster *dem,
       const ReosRasterWatershed::Directions &directions,
       const ReosRasterExtent &directionsExtent,
       const QPolygonF &downstreamLine,
@@ -75,7 +75,7 @@ class ReosWatershedDelineatingProcess : public ReosProcess
 
   private:
     ReosMapExtent mExtent;
-    std::unique_ptr<ReosDigitalElevationModel> mEntryDem;
+    std::unique_ptr<ReosDigitalElevationModelRaster> mEntryDem;
     const QPolygonF mDownstreamLine;
     const QList<QPolygonF> mBurningLines;
     QString mOutputCrs;

@@ -471,14 +471,14 @@ static void allLayersOrder( QgsLayerTreeNode *node, QList<QgsMapLayer *> &allLay
 }
 
 
-ReosDigitalElevationModel *ReosGisEngine::createRasterDigitalElevationModel( const QString &uri )
+ReosDigitalElevationModelRaster *ReosGisEngine::createRasterDigitalElevationModel( const QString &uri )
 {
   QgsCoordinateTransformContext transformContext = QgsProject::instance()->transformContext();
   return ReosDigitalElevationModelFactory::createDEMFromUri( uri, transformContext );
 }
 
 
-ReosDigitalElevationModel *ReosGisEngine::getTopDigitalElevationModel() const
+ReosDigitalElevationModelRaster *ReosGisEngine::getTopDigitalElevationModel() const
 {
   QgsLayerTreeNode *rootNode = mLayerTreeModel->rootGroup();
   QList<QgsMapLayer *> layersOrder;
@@ -501,7 +501,7 @@ ReosDigitalElevationModel *ReosGisEngine::getTopDigitalElevationModel() const
   return nullptr;
 }
 
-ReosDigitalElevationModel *ReosGisEngine::getDigitalElevationModel( const QString &layerId ) const
+ReosDigitalElevationModelRaster *ReosGisEngine::getRasterDigitalElevationModel( const QString &layerId ) const
 {
   QgsMapLayer *layer = QgsProject::instance()->mapLayer( layerId );
   QgsRasterLayer *rl = qobject_cast<QgsRasterLayer *>( layer );
@@ -509,6 +509,42 @@ ReosDigitalElevationModel *ReosGisEngine::getDigitalElevationModel( const QStrin
   {
     QgsCoordinateTransformContext transformContext = QgsProject::instance()->transformContext();
     return ReosDigitalElevationModelFactory::createDEM( rl, transformContext );
+  }
+
+  return nullptr;
+}
+
+ReosDigitalElevationModel *ReosGisEngine::getDigitalElevationModelFromRaster( const QString &layerId ) const
+{
+  QgsMapLayer *layer = QgsProject::instance()->mapLayer( layerId );
+
+  switch ( layer->type() )
+  {
+    case Qgis::LayerType::Raster:
+    {
+      QgsRasterLayer *rl = qobject_cast<QgsRasterLayer *>( layer );
+      if ( rl )
+      {
+        QgsCoordinateTransformContext transformContext = QgsProject::instance()->transformContext();
+        return ReosDigitalElevationModelFactory::createDEM( rl, transformContext );
+      }
+      break;
+    }
+    case Qgis::LayerType::Mesh:
+    {
+      break;
+    }
+  }
+}
+
+ReosDigitalElevationModel *ReosGisEngine::getDigitalElevationModelFromMesh( const QString &layerId, const QString zDataset ) const
+{
+  QgsMapLayer *layer = QgsProject::instance()->mapLayer( layerId );
+  QgsMeshLayer *ml = qobject_cast<QgsMeshLayer *>( layer );
+  if ( ml )
+  {
+    QgsCoordinateTransformContext transformContext = QgsProject::instance()->transformContext();
+    return ReosDigitalElevationModelFactory::createDEMFromMesh( ml, zDataset, transformContext );
   }
 
   return nullptr;

@@ -12,7 +12,7 @@
 class ReosDigitalElevationModel /Abstract/
 {
 %Docstring(signature="appended")
-Interface for digital elevation models.
+Interface for raster digital elevation models.
 
 Implementations can represent TIN, raster, or other elevation model
 types.
@@ -29,6 +29,22 @@ types.
 %Docstring
 Returns elevation value at ``point`` in DEM coordinate
 %End
+};
+
+class ReosDigitalElevationModelRaster : ReosDigitalElevationModel /Abstract/
+{
+%Docstring(signature="appended")
+Interface for raster digital elevation models.
+
+Implementations can represent TIN, raster, or other elevation model
+types.
+%End
+
+%TypeHeaderCode
+#include "reosdigitalelevationmodel.h"
+%End
+  public:
+    ReosDigitalElevationModelRaster();
 
     virtual QPolygonF elevationOnPolyline( const QPolygonF &polyline, const QString &polylineCrs = QString(), ReosProcess *process = 0 ) const = 0;
 %Docstring

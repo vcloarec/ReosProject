@@ -225,7 +225,7 @@ if (WITH_BINDINGS)
   include(SIPMacros)
 
   set(SIP_INCLUDES ${PYQT_SIP_DIR} ${CMAKE_SOURCE_DIR}/python)
-  set(SIP_CONCAT_PARTS 10)
+  set(SIP_CONCAT_PARTS 8)
 
   set(Python_SITEARCH ${CMAKE_INSTALL_PREFIX}/python)
 

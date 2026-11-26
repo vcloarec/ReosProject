@@ -276,9 +276,9 @@ void ReosLongitudinalProfileWidget::updateDEMProfile()
 
   QPolygonF profile;
   QString currentDEmId = ui->mComboBoxDEM->currentDemLayerId();
-  std::unique_ptr<ReosDigitalElevationModel> dem;
+  std::unique_ptr<ReosDigitalElevationModelRaster> dem;
 
-  dem.reset( mMap->engine()->getDigitalElevationModel( currentDEmId ) );
+  dem.reset( mMap->engine()->getRasterDigitalElevationModel( currentDEmId ) );
   QPolygonF streamLine = mCurrentWatershed->streamPath( dem->crs() );
   if ( dem )
   {

@@ -68,6 +68,7 @@ disk
 Returns whether the structure supports the ``capability``
 %End
 
+
     ReosTimeWindowSettings *timeWindowSettings() const;
 %Docstring
 Returns a pointer to the time windows settings

@@ -118,6 +118,7 @@ IF(WITH_HYDRAULIC_MODEL_SUPPORT)
 ENDIF(WITH_HYDRAULIC_MODEL_SUPPORT)
 
 SET(REOS_CORE_HEADERS
+    reos.h
     reoscore.h
     reosapplication.h
     reosencodedelement.h

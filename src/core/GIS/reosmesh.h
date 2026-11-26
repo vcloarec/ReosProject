@@ -31,7 +31,7 @@
 
 class ReosMeshGenerator;
 struct ReosMeshFrameData;
-class ReosDigitalElevationModel;
+class ReosDigitalElevationModelRaster;
 class ReosTopographyCollection;
 class ReosParameterDouble;
 class ReosParameterInteger;
@@ -329,7 +329,7 @@ class REOSCORE_EXPORT ReosMesh : public ReosRenderedObject
     virtual ReosProcess *applyTopographyOnVertices( ReosTopographyCollection *topographyCollection ) = 0;
 
     //! Apply the dem on the mesh
-    virtual void applyDemOnVertices( ReosDigitalElevationModel *dem, const QString &destnationCrs ) = 0;
+    virtual void applyDemOnVertices( ReosDigitalElevationModelRaster *dem, const QString &destnationCrs ) = 0;
 
     //! Apply a constant Z value on vertices
     virtual void applyConstantZValue( double zValue, const QString &destinationCrs ) = 0;

@@ -25,11 +25,13 @@ email                : vcloarec at gmail dot com
 #include <qgscoordinatetransform.h>
 #include <qgsdistancearea.h>
 #include <qgsgeometry.h>
+#include <qgsmeshlayerutils.h>
 #include <qgsproviderregistry.h>
 #include <qgsunittypes.h>
+#include <qgstriangularmesh.h>
 
-ReosDigitalElevationModelRaster::ReosDigitalElevationModelRaster( QgsRasterLayer *rasterLayer, const QgsCoordinateTransformContext &transformContext )
-  : mTransformContext( transformContext )
+ReosDigitalElevationModelRaster_p::ReosDigitalElevationModelRaster_p( QgsRasterLayer *rasterLayer, const QgsCoordinateTransformContext &transformContext )
+  : ReosDigitalElevationModel_p( transformContext )
 {
   if ( rasterLayer )
   {
@@ -42,8 +44,8 @@ ReosDigitalElevationModelRaster::ReosDigitalElevationModelRaster( QgsRasterLayer
   }
 }
 
-ReosDigitalElevationModelRaster::ReosDigitalElevationModelRaster( const QString &uri, const QgsCoordinateTransformContext &transformContext )
-  : mTransformContext( transformContext )
+ReosDigitalElevationModelRaster_p::ReosDigitalElevationModelRaster_p( const QString &uri, const QgsCoordinateTransformContext &transformContext )
+  : ReosDigitalElevationModel_p( transformContext )
 {
   mDataProvider.reset( qobject_cast<QgsRasterDataProvider *>( QgsProviderRegistry::instance()->createProvider( "gdal", uri ) ) );
   if ( mDataProvider )
@@ -55,7 +57,7 @@ ReosDigitalElevationModelRaster::ReosDigitalElevationModelRaster( const QString 
   }
 }
 
-double ReosDigitalElevationModelRaster::elevationAt( const QgsPointXY &point, const QgsCoordinateTransform &transformToDem ) const
+double ReosDigitalElevationModelRaster_p::elevationAt( const QgsPointXY &point, const QgsCoordinateTransform &transformToDem ) const
 {
   QgsPointXY pointInDem;
   if ( transformToDem.isValid() )
@@ -74,29 +76,29 @@ double ReosDigitalElevationModelRaster::elevationAt( const QgsPointXY &point, co
     pointInDem = point;
   }
 
+
   bool ok = false;
   double result = mDataProvider->sample( pointInDem, 1, &ok );
   if ( ok )
-    return result;
+    return result == mDataProvider->sourceNoDataValue( 1 ) ? std::numeric_limits<double>::quiet_NaN() : result;
   else
-    return mDataProvider->sourceNoDataValue( 1 );
+    return std::numeric_limits<double>::quiet_NaN();
 }
 
-QgsCoordinateTransform ReosDigitalElevationModelRaster::transformToDem( const QgsCoordinateReferenceSystem &sourceCrs ) const
-{
-  return QgsCoordinateTransform( sourceCrs, mCrs, mTransformContext );
-}
-
-double ReosDigitalElevationModelRaster::elevationAt( const QPointF &point, const QString &pointCrs ) const
+double ReosDigitalElevationModelRaster_p::elevationAt( const QPointF &point, const QString &pointCrs ) const
 {
   assert( mDataProvider );
 
   QgsCoordinateReferenceSystem ptCrs = QgsCoordinateReferenceSystem::fromWkt( pointCrs );
-  QgsCoordinateTransform transform( ptCrs, mCrs, mTransformContext );
-  return elevationAt( QgsPointXY( point ), transform );
+  return elevationAt( QgsPointXY( point ), transformToDem( ptCrs ) );
 }
 
-QPolygonF ReosDigitalElevationModelRaster::elevationOnPolyline( const QPolygonF &polyline, const QString &polylineCrs, ReosProcess *process ) const
+QgsCoordinateReferenceSystem ReosDigitalElevationModelRaster_p::qgsCrs() const
+{
+  return mCrs;
+}
+
+QPolygonF ReosDigitalElevationModelRaster_p::elevationOnPolyline( const QPolygonF &polyline, const QString &polylineCrs, ReosProcess *process ) const
 {
   assert( mDataProvider );
 
@@ -109,7 +111,7 @@ QPolygonF ReosDigitalElevationModelRaster::elevationOnPolyline( const QPolygonF 
 
   QgsCoordinateReferenceSystem qgsCrs = QgsCoordinateReferenceSystem::fromWkt( polylineCrs );
   QgsDistanceArea distanceCalculation;
-  distanceCalculation.setSourceCrs( qgsCrs, mTransformContext );
+  distanceCalculation.setSourceCrs( qgsCrs, transformContext() );
   if ( qgsCrs.isValid() )
     distanceCalculation.setEllipsoid( "EPSG:7030" );
   Qgis::DistanceUnit unit = distanceCalculation.lengthUnits();
@@ -191,12 +193,12 @@ QPolygonF ReosDigitalElevationModelRaster::elevationOnPolyline( const QPolygonF 
   return ret;
 }
 
-double ReosDigitalElevationModelRaster::averageElevationInPolygon( const QPolygonF &polygon, const QString &polygonCrs, ReosProcess *process ) const
+double ReosDigitalElevationModelRaster_p::averageElevationInPolygon( const QPolygonF &polygon, const QString &polygonCrs, ReosProcess *process ) const
 {
   assert( mDataProvider );
 
   QgsCoordinateReferenceSystem qgsCrs = QgsCoordinateReferenceSystem::fromWkt( polygonCrs );
-  QgsCoordinateTransform transform( mCrs, qgsCrs, mTransformContext );
+  QgsCoordinateTransform transform( mCrs, qgsCrs, transformContext() );
 
   ReosMapExtent polygonExtent = ReosMapExtent( polygon );
   polygonExtent.setCrs( polygonCrs );
@@ -265,13 +267,13 @@ static void calculateAverageElevation( const AverageElevationJob &job )
 #endif
 
 
-double ReosDigitalElevationModelRaster::averageElevationOnGrid( const ReosRasterMemory<unsigned char> &grid, const ReosRasterExtent &gridExtent, ReosProcess *process ) const
+double ReosDigitalElevationModelRaster_p::averageElevationOnGrid( const ReosRasterMemory<unsigned char> &grid, const ReosRasterExtent &gridExtent, ReosProcess *process ) const
 {
   double sum = 0;
   size_t valueCount = 0;
 
   QgsCoordinateReferenceSystem ptCrs = QgsCoordinateReferenceSystem::fromWkt( gridExtent.crs() );
-  QgsCoordinateTransform transform( ptCrs, mCrs, mTransformContext );
+  QgsCoordinateTransform transform( ptCrs, mCrs, transformContext() );
   bool noDataValueExist = mDataProvider->sourceHasNoDataValue( 1 );
   double noDataValue = std::numeric_limits<double>::quiet_NaN();
   if ( noDataValueExist )
@@ -378,10 +380,10 @@ double ReosDigitalElevationModelRaster::averageElevationOnGrid( const ReosRaster
     return std::numeric_limits<double>::quiet_NaN();
 }
 
-QList<QList<float> > ReosDigitalElevationModelRaster::classifyElevationOnGrid( const ReosRasterMemory<unsigned char> &grid, const ReosRasterExtent &gridExtent, ReosProcess *process ) const
+QList<QList<float> > ReosDigitalElevationModelRaster_p::classifyElevationOnGrid( const ReosRasterMemory<unsigned char> &grid, const ReosRasterExtent &gridExtent, ReosProcess *process ) const
 {
   QgsCoordinateReferenceSystem ptCrs = QgsCoordinateReferenceSystem::fromWkt( gridExtent.crs() );
-  QgsCoordinateTransform transform( ptCrs, mCrs, mTransformContext );
+  QgsCoordinateTransform transform( ptCrs, mCrs, transformContext() );
   bool noDataValueExist = mDataProvider->sourceHasNoDataValue( 1 );
   double noDataValue = std::numeric_limits<double>::quiet_NaN();
   if ( noDataValueExist )
@@ -412,12 +414,12 @@ QList<QList<float> > ReosDigitalElevationModelRaster::classifyElevationOnGrid( c
   return ret;
 }
 
-ReosRasterMemory<float> ReosDigitalElevationModelRaster::extractMemoryRasterSimplePrecision(
+ReosRasterMemory<float> ReosDigitalElevationModelRaster_p::extractMemoryRasterSimplePrecision(
   const ReosMapExtent &destinationExtent, ReosRasterExtent &outputRasterExtent, float &maxValue, const QString &destinationCrs, ReosProcess *process
 ) const
 {
   QgsCoordinateReferenceSystem destCrs = QgsCoordinateReferenceSystem::fromWkt( destinationCrs.isEmpty() ? destinationExtent.crs() : destinationCrs );
-  QgsCoordinateTransform transform( mCrs, destCrs, mTransformContext );
+  QgsCoordinateTransform transform( mCrs, destCrs, transformContext() );
 
   QgsRectangle destExtent( destinationExtent.xMapMin(), destinationExtent.yMapMin(), destinationExtent.xMapMax(), destinationExtent.yMapMax() );
 
@@ -496,10 +498,10 @@ ReosRasterMemory<float> ReosDigitalElevationModelRaster::extractMemoryRasterSimp
   return ret;
 }
 
-ReosRasterMemory<float> ReosDigitalElevationModelRaster::extractMemoryRasterSimplePrecision( const ReosRasterExtent &destinationRasterExtent, ReosProcess *process ) const
+ReosRasterMemory<float> ReosDigitalElevationModelRaster_p::extractMemoryRasterSimplePrecision( const ReosRasterExtent &destinationRasterExtent, ReosProcess *process ) const
 {
   QgsCoordinateReferenceSystem destCrs = QgsCoordinateReferenceSystem::fromWkt( destinationRasterExtent.crs() );
-  QgsCoordinateTransform transform( mCrs, destCrs, mTransformContext );
+  QgsCoordinateTransform transform( mCrs, destCrs, transformContext() );
 
   QgsRectangle destExtent( destinationRasterExtent.xMapMin(), destinationRasterExtent.yMapMin(), destinationRasterExtent.xMapMax(), destinationRasterExtent.yMapMax() );
 
@@ -564,22 +566,22 @@ ReosRasterMemory<float> ReosDigitalElevationModelRaster::extractMemoryRasterSimp
   return ret;
 }
 
-QString ReosDigitalElevationModelRaster::source() const
+QString ReosDigitalElevationModelRaster_p::source() const
 {
   return mSourceId;
 }
 
-double ReosDigitalElevationModelRaster::noDataValue() const
+double ReosDigitalElevationModelRaster_p::noDataValue() const
 {
   return mDataProvider->sourceNoDataValue( 1 );
 }
 
-QString ReosDigitalElevationModelRaster::crs() const
+QString ReosDigitalElevationModelRaster_p::crs() const
 {
   return mCrs.toWkt( Qgis::CrsWktVariant::PreferredGdal );
 }
 
-ReosRasterExtent ReosDigitalElevationModelRaster::rasterExtent( const QgsRectangle &originalExtent ) const
+ReosRasterExtent ReosDigitalElevationModelRaster_p::rasterExtent( const QgsRectangle &originalExtent ) const
 {
   assert( mDataProvider );
 
@@ -632,4 +634,85 @@ ReosRasterExtent ReosDigitalElevationModelRaster::rasterExtent( const QgsRectang
   int yCount = int( ( ymax - ymin ) / yPixelSize + 0.5 );
 
   return ReosRasterExtent( ReosMapExtent( xmin, ymin, xmax, ymax ), xCount, yCount );
+}
+
+ReosDigitalElevationModelMesh_p::ReosDigitalElevationModelMesh_p( QgsMeshLayer *meshLayer, const QString &groupZvalue, const QgsCoordinateTransformContext &transformContext )
+  : ReosDigitalElevationModel_p( transformContext )
+{
+  mDataProvider.reset( dynamic_cast<QgsMeshDataProvider *>( QgsProviderRegistry::instance()->createProvider( u"mdal"_s, meshLayer->dataProvider()->dataSourceUri() ) ) );
+
+  int groupCount = mDataProvider->datasetGroupCount();
+  for ( int i = 0; i < groupCount; ++i )
+  {
+    QgsMeshDatasetGroupMetadata meta = mDataProvider->datasetGroupMetadata( i );
+    if ( meta.name() == groupZvalue )
+    {
+      mDatasetIndex = QgsMeshDatasetIndex( i, 0 );
+      break;
+    }
+  }
+
+  QgsMesh mesh;
+  mDataProvider->populateMesh( &mesh );
+  mTriangularMesh.update( &mesh );
+}
+
+QgsCoordinateReferenceSystem ReosDigitalElevationModelMesh_p::qgsCrs() const
+{
+  return mDataProvider->crs();
+}
+
+double ReosDigitalElevationModelMesh_p::elevationAt( const QgsPointXY &point, const QgsCoordinateTransform &transformToDem ) const
+{
+  QgsPointXY pointInDem;
+  if ( transformToDem.isValid() )
+  {
+    try
+    {
+      pointInDem = transformToDem.transform( point );
+    }
+    catch ( QgsCsException & )
+    {
+      pointInDem = point;
+    }
+  }
+  else
+  {
+    pointInDem = point;
+  }
+
+  const int faceIndex = mTriangularMesh.faceIndexForPoint_v2( transformToDem.transform( pointInDem ) );
+  const QgsMeshFace &face = mTriangularMesh.triangles()[faceIndex];
+  const int v1 = face[0], v2 = face[1], v3 = face[2];
+  const QgsPoint p1 = mTriangularMesh.vertices()[v1], p2 = mTriangularMesh.vertices()[v2], p3 = mTriangularMesh.vertices()[v3];
+  const QgsMeshDatasetValue val1 = mDataProvider->datasetValue( mDatasetIndex, v1 );
+  const QgsMeshDatasetValue val2 = mDataProvider->datasetValue( mDatasetIndex, v2 );
+  const QgsMeshDatasetValue val3 = mDataProvider->datasetValue( mDatasetIndex, v3 );
+  return QgsMeshLayerUtils::interpolateFromVerticesData( p1, p2, p3, val1.x(), val2.x(), val3.x(), pointInDem );
+}
+
+double ReosDigitalElevationModelMesh_p::elevationAt( const QPointF &point, const QString &pointCrs ) const
+{
+  assert( mDataProvider );
+
+  QgsCoordinateReferenceSystem ptCrs = QgsCoordinateReferenceSystem::fromWkt( pointCrs );
+  return elevationAt( QgsPointXY( point ), transformToDem( ptCrs ) );
+}
+
+ReosDigitalElevationModel_p::ReosDigitalElevationModel_p( const QgsCoordinateTransformContext &transformContext )
+  : mTransformContext( transformContext )
+{
+}
+
+ReosDigitalElevationModel_p::~ReosDigitalElevationModel_p() = default;
+
+
+QgsCoordinateTransformContext ReosDigitalElevationModel_p::transformContext() const
+{
+  return mTransformContext;
+}
+
+QgsCoordinateTransform ReosDigitalElevationModel_p::transformToDem( const QgsCoordinateReferenceSystem &sourceCrs ) const
+{
+  return QgsCoordinateTransform( sourceCrs, qgsCrs(), mTransformContext );
 }

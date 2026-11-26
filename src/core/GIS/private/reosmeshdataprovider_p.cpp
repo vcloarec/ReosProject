@@ -306,7 +306,7 @@ void ReosMeshDataProvider_p::generateMesh( const ReosMeshFrameData &data )
   emit dataChanged();
 }
 
-void ReosMeshDataProvider_p::applyDemOnVertices( ReosDigitalElevationModel *dem )
+void ReosMeshDataProvider_p::applyDemOnVertices( ReosDigitalElevationModelRaster *dem )
 {
   double noDataValue = dem->noDataValue();
   QString wktCrs = mCrs.toWkt( Qgis::CrsWktVariant::Wkt2_2019 );

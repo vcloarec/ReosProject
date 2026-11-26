@@ -110,8 +110,8 @@ bool ReosWatershedDelineating::prepareDelineating()
     mProcess = std::make_unique<ReosWatershedDelineatingProcess>( mDownstreamWatershed, mDownstreamLine, mDSLineCrs, mDEMLayerId );
   else
   {
-    std::unique_ptr<ReosDigitalElevationModel> dem;
-    dem.reset( mGisEngine->getDigitalElevationModel( mDEMLayerId ) );
+    std::unique_ptr<ReosDigitalElevationModelRaster> dem;
+    dem.reset( mGisEngine->getDigitalElevationModelFromRaster( mDEMLayerId ) );
     mProcess = std::make_unique<ReosWatershedDelineatingProcess>( dem.release(), mExtent, mDownstreamLine, mDSLineCrs, mBurningLines, mCalculateAverageElevation );
   }
 
@@ -191,8 +191,8 @@ bool ReosWatershedDelineating::validateWatershed( bool &needAdjusting )
       mCurrentWatershed->averageElevationParameter()->setDerivedValue( mProcess->averageElevation() );
     else if ( mCalculateAverageElevation )
     {
-      std::unique_ptr<ReosDigitalElevationModel> dem;
-      dem.reset( mGisEngine->getDigitalElevationModel( mDEMLayerId ) );
+      std::unique_ptr<ReosDigitalElevationModelRaster> dem;
+      dem.reset( mGisEngine->getRasterDigitalElevationModel( mDEMLayerId ) );
       if ( dem )
         mCurrentWatershed->averageElevationParameter()->setDerivedValue( dem->averageElevationOnGrid( mProcess->rasterizedWatershed(), mProcess->outputRasterExtent() ) );
     }
@@ -345,8 +345,8 @@ ReosWatershedDelineating::DelineateResult ReosWatershedDelineating::delineateWat
   const QString &demLayerId, const QString &directionFile, const QPolygonF &downstreamLine, const QString &dsLineCrs, ReosGisEngine *gisEngine, const QString &distanceClassesOutputFile
 )
 {
-  std::unique_ptr<ReosDigitalElevationModel> dem;
-  dem.reset( gisEngine->getDigitalElevationModel( demLayerId ) );
+  std::unique_ptr<ReosDigitalElevationModelRaster> dem;
+  dem.reset( gisEngine->getRasterDigitalElevationModel( demLayerId ) );
 
   DelineateResult res;
 
@@ -384,7 +384,7 @@ bool ReosWatershedDelineating::directionFromDem(
   const QString &demLayerId, const ReosMapExtent &extent, ReosGisEngine *gisEngine, const QString &fileName, const QString &burningLinesLayerUri, const QString &burningLinesLayerProvider, bool cogOutput
 )
 {
-  std::unique_ptr<ReosDigitalElevationModel> entryDem( gisEngine->getDigitalElevationModel( demLayerId ) );
+  std::unique_ptr<ReosDigitalElevationModelRaster> entryDem( gisEngine->getRasterDigitalElevationModel( demLayerId ) );
   float maxValue = 0;
   ReosRasterExtent rasterExtent;
   std::cout << "Extract DEM from layer..." << std::endl;
@@ -448,8 +448,7 @@ void ReosWatershedDelineating::setCalculateAverageElevation( bool calculate )
 
 
 ReosWatershedDelineatingProcess::ReosWatershedDelineatingProcess(
-  ReosDigitalElevationModel *dem, const ReosMapExtent &mapExtent, const QPolygonF &downtreamLine, const QString &downstreamLineCrs, const QList<QPolygonF> &burningLines, bool calculateAverageElevation
-)
+  ReosDigitalElevationModelRaster *dem, const ReosMapExtent &mapExtent, const QPolygonF &downtreamLine, const QString &downstreamLineCrs, const QList<QPolygonF> &burningLines, bool calculateAverageElevation )
   : mExtent( mapExtent )
   , mEntryDem( dem )
   , mDownstreamLine( ReosGisEngine::transformToCoordinates( downstreamLineCrs, downtreamLine, dem->crs() ) )
@@ -469,13 +468,12 @@ ReosWatershedDelineatingProcess::ReosWatershedDelineatingProcess(
 {}
 
 ReosWatershedDelineatingProcess::ReosWatershedDelineatingProcess(
-  ReosDigitalElevationModel *dem,
+  ReosDigitalElevationModelRaster *dem,
   const ReosRasterWatershed::Directions &directions,
   const ReosRasterExtent &directionsExtent,
   const QPolygonF &downstreamLine,
   const QString &downstreamLineCrs,
-  bool calculateAverageElevation
-)
+  bool calculateAverageElevation )
   : mDownstreamLine( ReosGisEngine::transformToCoordinates( downstreamLineCrs, downstreamLine, directionsExtent.crs() ) )
   , mOutputCrs( directionsExtent.crs() )
   , mEntryDem( dem )

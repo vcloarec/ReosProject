@@ -178,7 +178,7 @@ Model, does nothing if no valid layer Id
 Returns whether the layrId is registered as a Digigtal Elevation Model
 %End
 
-    static ReosDigitalElevationModel *createRasterDigitalElevationModel( const QString &uri ) /Transfer/;
+    static ReosDigitalElevationModelRaster *createRasterDigitalElevationModel( const QString &uri ) /Transfer/;
 %Docstring
 Returns a pointer to a Digitial Elevation Model from a raster file with
 ``uri``

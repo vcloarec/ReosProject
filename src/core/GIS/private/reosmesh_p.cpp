@@ -1416,7 +1416,7 @@ ReosProcess *ReosMeshFrame_p::applyTopographyOnVertices( ReosTopographyCollectio
   return process.release();
 }
 
-void ReosMeshFrame_p::applyDemOnVertices( ReosDigitalElevationModel *dem, const QString &destinationCrs )
+void ReosMeshFrame_p::applyDemOnVertices( ReosDigitalElevationModelRaster *dem, const QString &destinationCrs )
 {
   if ( mMeshLayer->isEditable() )
     stopFrameEditing( true );

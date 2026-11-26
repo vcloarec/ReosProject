@@ -23,7 +23,7 @@ email                : vcloarec at gmail dot com
 #include "reosprocess.h"
 
 /**
- * Interface for digital elevation models.
+ * Interface for raster digital elevation models.
  *
  * Implementations can represent TIN, raster, or other elevation model types.
 */
@@ -35,6 +35,17 @@ class REOSCORE_EXPORT ReosDigitalElevationModel SIP_ABSTRACT
 
     //! Returns elevation value at \a point in DEM coordinate
     virtual double elevationAt( const QPointF &point, const QString &pointCrs = QString() ) const = 0;
+};
+
+/**
+ * Interface for raster digital elevation models.
+ *
+ * Implementations can represent TIN, raster, or other elevation model types.
+*/
+class REOSCORE_EXPORT ReosDigitalElevationModelRaster : public ReosDigitalElevationModel SIP_ABSTRACT
+{
+  public:
+    ReosDigitalElevationModelRaster() = default;
 
     /**
      *  Returns a profile corresponding on the elevation on the DEM, resolution depends on the DEM type
@@ -103,7 +114,7 @@ class REOSCORE_EXPORT ReosElevationOnPolylineProcess : public ReosProcess
 {
   public:
     //! Constructor
-    explicit ReosElevationOnPolylineProcess( ReosDigitalElevationModel *dem );
+    explicit ReosElevationOnPolylineProcess( ReosDigitalElevationModelRaster *dem );
 
     //! Sets the entry \a polyline and eventually the destination CRS
     void setEntryPolyline( const QPolygonF &polyline, const QString &destinationCRS = QString() );
@@ -115,7 +126,7 @@ class REOSCORE_EXPORT ReosElevationOnPolylineProcess : public ReosProcess
     void start() override;
 
   private:
-    ReosDigitalElevationModel *mDem = nullptr;
+    ReosDigitalElevationModelRaster *mDem = nullptr;
     QPolygonF mPolyline;
     QString mDestinationCRS;
     QPolygonF mResult;

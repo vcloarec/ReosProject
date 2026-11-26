@@ -30,7 +30,7 @@ class ReosDigitalElevationModelComboBox : public QComboBox
     QString currentDemLayerId() const;
     void setCurrentDemLayer( const QString &layerId );
 
-    ReosDigitalElevationModel *currentDem() const;
+    ReosDigitalElevationModelRaster *currentDem() const;
 
   signals:
     void currentDigitalElevationChanged( QString currentId );
