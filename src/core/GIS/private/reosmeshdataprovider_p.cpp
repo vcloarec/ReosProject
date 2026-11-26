@@ -157,7 +157,7 @@ QgsMeshDataBlock ReosMeshDataProvider_p::datasetValues( QgsMeshDatasetIndex inde
   }
   else
   {
-    effectiveCount = std::min( count, values.count() - valueIndex );
+    effectiveCount = std::min( count, static_cast<int>( values.count() - valueIndex ) );
     if ( !isScalar )
       effectiveCount = effectiveCount * 2;
     if ( effectiveCount > 0 )
@@ -200,7 +200,7 @@ QgsMeshDataBlock ReosMeshDataProvider_p::areFacesActive( QgsMeshDatasetIndex ind
   }
   else
   {
-    int effectiveCount = std::min( count, values.count() - valueIndex );
+    int effectiveCount = std::min( count, static_cast<int>( values.count() - valueIndex ) );
     if ( effectiveCount > 0 )
     {
       buffer.resize( effectiveCount );
@@ -306,7 +306,7 @@ void ReosMeshDataProvider_p::generateMesh( const ReosMeshFrameData &data )
   emit dataChanged();
 }
 
-void ReosMeshDataProvider_p::applyDemOnVertices( ReosDigitalElevationModel *dem )
+void ReosMeshDataProvider_p::applyDemOnVertices( ReosDigitalElevationModelRaster *dem )
 {
   double noDataValue = dem->noDataValue();
   QString wktCrs = mCrs.toWkt( Qgis::CrsWktVariant::Wkt2_2019 );

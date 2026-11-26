@@ -29,7 +29,7 @@
 
 class ReosMeshGenerator;
 struct ReosMeshFrameData;
-class ReosDigitalElevationModel;
+class ReosDigitalElevationModelRaster;
 class ReosTopographyCollection_p;
 
 class ReosMeshDataProvider_p : public QgsMeshDataProvider
@@ -47,7 +47,7 @@ class ReosMeshDataProvider_p : public QgsMeshDataProvider
 
     void generateMesh( const ReosMeshFrameData &data );
 
-    void applyDemOnVertices( ReosDigitalElevationModel *dem );
+    void applyDemOnVertices( ReosDigitalElevationModelRaster *dem );
 
     void applyTopographyOnVertices( ReosTopographyCollection_p *topographyCollection, ReosProcess *process = nullptr );
 

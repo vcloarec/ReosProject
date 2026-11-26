@@ -20,38 +20,56 @@ email                : vcloarec at gmail dot com
 
 #include <math.h>
 #include <qgsrasterlayer.h>
+#include <qgsmeshlayer.h>
 #include <qgscoordinatetransformcontext.h>
 #include <qgscoordinatetransform.h>
+#include <qgstriangularmesh.h>
 
 #include "reosdigitalelevationmodel.h"
 
-class ReosDigitalElevationModelRaster : public ReosDigitalElevationModel
+class ReosDigitalElevationModel_p
 {
   public:
-    ReosDigitalElevationModelRaster( QgsRasterLayer *rasterLayer, const QgsCoordinateTransformContext &transformContext );
-    ReosDigitalElevationModelRaster( const QString &uri, const QgsCoordinateTransformContext &transformContext );
+    ReosDigitalElevationModel_p( const QgsCoordinateTransformContext &transformContext );
+    virtual ~ReosDigitalElevationModel_p();
 
-    //! Implementation details that can be used directly in the core scope
-    double elevationAt( const QgsPointXY &point, const QgsCoordinateTransform &transformToDem ) const;
-
-    double elevationAt( const QPointF &point, const QString &pointCrs = QString() ) const override;
+    QgsCoordinateTransformContext transformContext() const;
     QgsCoordinateTransform transformToDem( const QgsCoordinateReferenceSystem &sourceCrs ) const;
 
+    virtual QgsCoordinateReferenceSystem qgsCrs() const = 0;
+    virtual double elevationAt( const QgsPointXY &point, const QgsCoordinateTransform &transformToDem ) const = 0;
+
+  private:
+    QgsCoordinateTransformContext mTransformContext;
+};
+
+class ReosDigitalElevationModelRaster_p : public ReosDigitalElevationModelRaster, public ReosDigitalElevationModel_p
+{
+  public:
+    ReosDigitalElevationModelRaster_p( QgsRasterLayer *rasterLayer, const QgsCoordinateTransformContext &transformContext );
+    ReosDigitalElevationModelRaster_p( const QString &uri, const QgsCoordinateTransformContext &transformContext );
+
+    //! Implementation details that can be used directly in the core scope
+    double elevationAt( const QgsPointXY &point, const QgsCoordinateTransform &transformToDem ) const override;
+
+    double elevationAt( const QPointF &point, const QString &pointCrs = QString() ) const override;
+    QgsCoordinateReferenceSystem qgsCrs() const override;
 
     QPolygonF elevationOnPolyline( const QPolygonF &polyline, const QString &polylineCrs = QString(), ReosProcess *process = nullptr ) const override;
     double averageElevationInPolygon( const QPolygonF &polygon, const QString &polygonCrs, ReosProcess *process ) const override;
     double averageElevationOnGrid( const ReosRasterMemory<unsigned char> &grid, const ReosRasterExtent &gridExtent, ReosProcess *process = nullptr ) const override;
+    QList<QList<float>> classifyElevationOnGrid( const ReosRasterMemory<unsigned char> &grid, const ReosRasterExtent &gridExtent, ReosProcess *process = nullptr ) const override;
     ReosRasterMemory<float> extractMemoryRasterSimplePrecision(
       const ReosMapExtent &destinationExtent, ReosRasterExtent &outputRasterExtent, float &maxValue, const QString &destinationCrs = QString(), ReosProcess *process = nullptr
     ) const override;
     ReosRasterMemory<float> extractMemoryRasterSimplePrecision( const ReosRasterExtent &destinationRasterExtent, ReosProcess *process = nullptr ) const override;
     QString source() const override;
     double noDataValue() const override;
+    QString crs() const override;
 
   private:
     std::unique_ptr<QgsRasterDataProvider> mDataProvider;
     QgsCoordinateReferenceSystem mCrs;
-    QgsCoordinateTransformContext mTransformContext;
     QString mSourceId;
     ReosRasterExtent mExtent;
 
@@ -60,17 +78,39 @@ class ReosDigitalElevationModelRaster : public ReosDigitalElevationModel
 };
 
 
+class ReosDigitalElevationModelMesh_p : public ReosDigitalElevationModel, public ReosDigitalElevationModel_p
+{
+  public:
+    ReosDigitalElevationModelMesh_p( QgsMeshLayer *meshlayer, const QString &groupZvalue, const QgsCoordinateTransformContext &transformContext );
+
+    virtual QgsCoordinateReferenceSystem qgsCrs() const;
+    virtual double elevationAt( const QgsPointXY &point, const QgsCoordinateTransform &transformToDem ) const;
+    double elevationAt( const QPointF &point, const QString &pointCrs = QString() ) const;
+
+  private:
+    std::unique_ptr<QgsMeshDataProvider> mDataProvider;
+    QString mZDataset;
+    QgsMeshDatasetIndex mDatasetIndex;
+    QgsTriangularMesh mTriangularMesh;
+};
+
+
 class ReosDigitalElevationModelFactory
 {
   public:
-    static ReosDigitalElevationModel *createDEM( QgsRasterLayer *rasterLayer, const QgsCoordinateTransformContext &transformContext )
+    static ReosDigitalElevationModelRaster *createDEM( QgsRasterLayer *rasterLayer, const QgsCoordinateTransformContext &transformContext )
     {
-      return new ReosDigitalElevationModelRaster( rasterLayer, transformContext );
+      return new ReosDigitalElevationModelRaster_p( rasterLayer, transformContext );
     }
 
-    static ReosDigitalElevationModel *createDEMFromUri( const QString &uri, const QgsCoordinateTransformContext &transformContext )
+    static ReosDigitalElevationModel *createDEMFromMesh( QgsMeshLayer *meshLayer, const QString &zElevationGroup, const QgsCoordinateTransformContext &transformContext )
     {
-      return new ReosDigitalElevationModelRaster( uri, transformContext );
+      return new ReosDigitalElevationModelMesh_p( meshLayer, zElevationGroup, transformContext );
+    }
+
+    static ReosDigitalElevationModelRaster *createDEMFromUri( const QString &uri, const QgsCoordinateTransformContext &transformContext )
+    {
+      return new ReosDigitalElevationModelRaster_p( uri, transformContext );
     }
 };
 

@@ -30,7 +30,7 @@
 class ReosMeshDataProvider_p;
 struct ReosMeshFrameData;
 class QgsMeshDatasetGroup;
-class ReosDigitalElevationModel;
+class ReosDigitalElevationModelRaster;
 
 class QGraphicsView;
 class QgsMapLayerRenderer;
@@ -99,7 +99,7 @@ class ReosMeshFrame_p : public ReosMesh
     ReosMeshData meshDataFrame() const override;
     ReosMapExtent extent() const override;
     ReosProcess *applyTopographyOnVertices( ReosTopographyCollection *topographyCollection ) override;
-    void applyDemOnVertices( ReosDigitalElevationModel *dem, const QString &destinationCrs ) override;
+    void applyDemOnVertices( ReosDigitalElevationModelRaster *dem, const QString &destinationCrs ) override;
     void applyConstantZValue( double zValue, const QString &destinationCrs ) override;
     double datasetScalarValueAt( const QString &datasetId, const QPointF &pos ) const override;
     void datasetGroupMinimumMaximum( const QString &datasetId, double &min, double &max ) const override;

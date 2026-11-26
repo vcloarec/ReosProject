@@ -22,7 +22,7 @@
 #include "reosdigitalelevationmodel_p.h"
 #include "qgscoordinatetransform.h"
 
-class ReosDigitalElevationModelRaster;
+class ReosDigitalElevationModelRaster_p;
 
 class ReosTopographyCollection_p : public ReosTopographyCollection
 {
@@ -31,12 +31,16 @@ class ReosTopographyCollection_p : public ReosTopographyCollection
     ReosTopographyCollection_p( ReosGisEngine *gisEngine, QObject *parent );
     ReosTopographyCollection_p( const ReosEncodedElement &element, ReosGisEngine *gisEngine, QObject *parent );
 
+    void prepare( const QString &sourceCrs ) const override;
+    double elevationAt( const QPointF &point ) const override;
+    void clean() const override;
+
     void prepare_p( const QgsCoordinateReferenceSystem &sourceCrs ) const;
     double elevationAt_p( const QgsPointXY &point ) const;
     void clean_p() const;
 
   private:
-    mutable std::vector<std::unique_ptr<ReosDigitalElevationModelRaster>> mDems;
+    mutable std::vector<std::unique_ptr<ReosDigitalElevationModel_p>> mDems;
     mutable QVector<QgsCoordinateTransform> mTransforms;
 };
 

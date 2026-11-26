@@ -64,6 +64,7 @@ class ReosEditHydraulicStructure2DWidget : public ReosStackedPageWidget
   private slots:
     void onMeshOptionListChanged( int row );
     void generateMesh();
+    void onSaveStructure();
 
   protected:
     void showEvent( QShowEvent *e );
@@ -78,6 +79,7 @@ class ReosEditHydraulicStructure2DWidget : public ReosStackedPageWidget
     ReosEditMeshElementWidget *mEditElementWidget = nullptr;
     ReosGmshResolutionControllerWidget *mResolutionWidget = nullptr;
     bool mIsWireFrameActiveBefore = false;
+    QAction *mActionSaveStructure = nullptr;
 };
 
 

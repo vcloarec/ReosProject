@@ -26,19 +26,34 @@ ReosTopographyCollection_p::ReosTopographyCollection_p( const ReosEncodedElement
   : ReosTopographyCollection( element, gisEngine, parent )
 {}
 
+void ReosTopographyCollection_p::prepare( const QString &sourceCrs ) const
+{
+  QgsCoordinateReferenceSystem sourceCrsQgs( sourceCrs );
+  prepare_p( sourceCrsQgs );
+}
+
+double ReosTopographyCollection_p::elevationAt( const QPointF &point ) const
+{
+  QgsPointXY pointQgs( point );
+  return elevationAt_p( pointQgs );
+}
+
+void ReosTopographyCollection_p::clean() const
+{
+  clean_p();
+}
+
 void ReosTopographyCollection_p::prepare_p( const QgsCoordinateReferenceSystem &sourceCrs ) const
 {
   clean_p();
 
-  for ( const QString &layerId : mTopographyIds )
+  for ( size_t i = 0; i < mTopographyDescriptions.size(); ++i )
   {
-    if ( !mGisEngine->isDigitalElevationModel( layerId ) )
-      continue;
-
-    std::unique_ptr<ReosDigitalElevationModel> dem( mGisEngine->getDigitalElevationModel( layerId ) );
-    if ( dynamic_cast<ReosDigitalElevationModelRaster *>( dem.get() ) )
+    ReosTopographyDescription *description = mTopographyDescriptions.at( i ).get();
+    std::unique_ptr<ReosDigitalElevationModel_p> dem( dynamic_cast<ReosDigitalElevationModel_p *>( description->createDem( mGisEngine ) ) );
+    if ( dem )
     {
-      mDems.emplace_back( dynamic_cast<ReosDigitalElevationModelRaster *>( dem.release() ) );
+      mDems.emplace_back( dem.release() );
       mTransforms.append( mDems.back()->transformToDem( sourceCrs ) );
     }
   }
@@ -52,7 +67,7 @@ double ReosTopographyCollection_p::elevationAt_p( const QgsPointXY &point ) cons
   for ( size_t i = 0; i < mDems.size(); ++i )
   {
     double value = mDems.at( i )->elevationAt( point, mTransforms.at( int( i ) ) );
-    if ( value != mDems.at( i )->noDataValue() && !std::isnan( value ) )
+    if ( !std::isnan( value ) )
       return value;
   }
 

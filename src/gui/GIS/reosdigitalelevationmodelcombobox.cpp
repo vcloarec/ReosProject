@@ -51,13 +51,13 @@ void ReosDigitalElevationModelComboBox::setCurrentDemLayer( const QString &layer
   setCurrentIndex( findData( layerId ) );
 }
 
-ReosDigitalElevationModel *ReosDigitalElevationModelComboBox::currentDem() const
+ReosDigitalElevationModelRaster *ReosDigitalElevationModelComboBox::currentDem() const
 {
   const QString &id = currentDemLayerId();
 
   if ( mGisEngine->isDigitalElevationModel( id ) )
   {
-    return mGisEngine->getDigitalElevationModel( id );
+    return mGisEngine->getRasterDigitalElevationModel( id );
   }
 
   return nullptr;

@@ -23,7 +23,9 @@ email                : vcloarec at gmail dot com
 #include "reosprocess.h"
 
 /**
- * The ReosDigitalElevationModel abstract class is an interface for Digital elevation model of all type (TIN, raster)
+ * Interface for raster digital elevation models.
+ *
+ * Implementations can represent TIN, raster, or other elevation model types.
 */
 class REOSCORE_EXPORT ReosDigitalElevationModel SIP_ABSTRACT
 {
@@ -33,6 +35,17 @@ class REOSCORE_EXPORT ReosDigitalElevationModel SIP_ABSTRACT
 
     //! Returns elevation value at \a point in DEM coordinate
     virtual double elevationAt( const QPointF &point, const QString &pointCrs = QString() ) const = 0;
+};
+
+/**
+ * Interface for raster digital elevation models.
+ *
+ * Implementations can represent TIN, raster, or other elevation model types.
+*/
+class REOSCORE_EXPORT ReosDigitalElevationModelRaster : public ReosDigitalElevationModel SIP_ABSTRACT
+{
+  public:
+    ReosDigitalElevationModelRaster() = default;
 
     /**
      *  Returns a profile corresponding on the elevation on the DEM, resolution depends on the DEM type
@@ -61,6 +74,9 @@ class REOSCORE_EXPORT ReosDigitalElevationModel SIP_ABSTRACT
      */
     virtual double averageElevationOnGrid( const ReosRasterMemory<unsigned char> &grid, const ReosRasterExtent &gridExtent, ReosProcess *process = nullptr ) const = 0 SIP_SKIP;
 
+
+    virtual QList<QList<float>> classifyElevationOnGrid( const ReosRasterMemory<unsigned char> &grid, const ReosRasterExtent &gridExtent, ReosProcess *process = nullptr ) const = 0 SIP_SKIP;
+
     //! Returns the source of the DEM, if it is a map layer, returns the layer Id
     virtual QString source() const = 0;
 
@@ -68,7 +84,7 @@ class REOSCORE_EXPORT ReosDigitalElevationModel SIP_ABSTRACT
      * Extract a memory raster with simple precision from the DEM in \a extent.
      * The resolution of the raster will depend on the DEM specification.
      * Resulting resolution and adjusted extent are stored in \a rasterExtent.
-     * Destination coordinate reference system \a destinationCrs can be provided to override the extent crs
+     * Destination coordinate reference system \a destinationCrs can be provided to override the \a extent crs
      * If destinantion crs and extent crs are invalid, the output will be in the same coordinate system as the souce of the DEM
      *
      */
@@ -86,6 +102,9 @@ class REOSCORE_EXPORT ReosDigitalElevationModel SIP_ABSTRACT
 
     //! Returns the no data value for this DEM
     virtual double noDataValue() const = 0;
+
+    //! Returns the CRS of the DEM
+    virtual QString crs() const = 0;
 };
 
 #ifndef SIP_RUN
@@ -95,7 +114,7 @@ class REOSCORE_EXPORT ReosElevationOnPolylineProcess : public ReosProcess
 {
   public:
     //! Constructor
-    explicit ReosElevationOnPolylineProcess( ReosDigitalElevationModel *dem );
+    explicit ReosElevationOnPolylineProcess( ReosDigitalElevationModelRaster *dem );
 
     //! Sets the entry \a polyline and eventually the destination CRS
     void setEntryPolyline( const QPolygonF &polyline, const QString &destinationCRS = QString() );
@@ -107,7 +126,7 @@ class REOSCORE_EXPORT ReosElevationOnPolylineProcess : public ReosProcess
     void start() override;
 
   private:
-    ReosDigitalElevationModel *mDem = nullptr;
+    ReosDigitalElevationModelRaster *mDem = nullptr;
     QPolygonF mPolyline;
     QString mDestinationCRS;
     QPolygonF mResult;
