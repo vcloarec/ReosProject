@@ -1,4 +1,4 @@
-﻿/***************************************************************************
+/***************************************************************************
   reospolylinesstructure_p.h - ReosPolylinesStructure_p
 
  ---------------------
@@ -194,7 +194,7 @@ class ReosPolylineStructureVectorLayer : public ReosPolylinesStructure, private 
     bool closestLine( QgsFeatureIterator &it, const QgsRectangle &rect, SegmentId &lineId, double *distance = nullptr ) const;
 
     VertexS searchForVertexPrivate( QgsFeatureIterator &it, const QgsRectangle &rect ) const;
-    QList<ReosStructureVertexHandler_p *> neighorsVertices( ReosGeometryStructureVertex *vertex, QList<SegmentId> &fids ) const;
+    QList<ReosStructureVertexHandler_p *> neighborsVertices( ReosGeometryStructureVertex *vertex, QList<SegmentId> &fids ) const;
 
     Segment idToSegment( SegmentId id ) const;
     VertexS idToVertex( SegmentId id, int pos );
@@ -219,7 +219,7 @@ class ReosPolylineStructureVectorLayer : public ReosPolylinesStructure, private 
     QList<VertexP> searchVerticesPolygon( const QgsPointXY &layerPoint, bool allowBoundary = true ) const;
 
     QString classId( SegmentId id ) const;
-    QgsFeatureIds classIdToSegments( const QString &classId );
+    QgsFeatureIds classIdToSegments( const QString &classId ) const;
 
     QList<VertexP> boundaryFromClassId( const QString &clId ) const;
 

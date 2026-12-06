@@ -352,7 +352,7 @@ VertexS ReosPolylineStructureVectorLayer::insertVertexPrivate( const QgsPointXY 
   return createdVertex;
 }
 
-QList<ReosStructureVertexHandler_p *> ReosPolylineStructureVectorLayer::neighorsVertices( ReosGeometryStructureVertex *vertex, QList<SegmentId> &fids ) const
+QList<ReosStructureVertexHandler_p *> ReosPolylineStructureVectorLayer::neighborsVertices( ReosGeometryStructureVertex *vertex, QList<SegmentId> &fids ) const
 {
   QList<VertexP> neighbors;
 
@@ -467,7 +467,7 @@ QPair<SegmentId, SegmentId> ReosPolylineStructureVectorLayer::boundarieLines( Ve
   SegmentId segId0;
   SegmentId segId1;
   QList<SegmentId> segs;
-  QList<VertexP> vertices = neighorsVertices( vertex, segs );
+  QList<VertexP> vertices = neighborsVertices( vertex, segs );
 
   for ( int i = 0; i < segs.count(); ++i )
   {
@@ -657,7 +657,7 @@ bool ReosPolylineStructureVectorLayer::vertexCanBeMoved( ReosGeometryStructureVe
   VertexP vertex = static_cast<VertexP>( geometryVertex );
   bool boundaryVertex = isOnBoundary( vertex );
   QList<SegmentId> ids;
-  const QList<VertexP> neighbors = neighorsVertices( vertex, ids );
+  const QList<VertexP> neighbors = neighborsVertices( vertex, ids );
   QgsPointXY newPosInLayer = toLayerCoordinates( newPosition );
   double x = newPosInLayer.x();
   double y = newPosInLayer.y();
@@ -1021,7 +1021,7 @@ QPointF ReosPolylineStructureVectorLayer::projectedPoint( const QPointF &point, 
 QList<QPointF> ReosPolylineStructureVectorLayer::neighborsPositions( ReosGeometryStructureVertex *vertex, const QString &crs ) const
 {
   QList<QgsFeatureId> ids;
-  QList<ReosStructureVertexHandler_p *> neighbors = neighorsVertices( static_cast<ReosStructureVertexHandler_p *>( vertex ), ids );
+  QList<ReosStructureVertexHandler_p *> neighbors = neighborsVertices( static_cast<ReosStructureVertexHandler_p *>( vertex ), ids );
 
   QList<QPointF> ret;
   const QgsCoordinateTransform &transform = toDestinationTransform( crs );
@@ -1312,7 +1312,7 @@ QString ReosPolylineStructureVectorLayer::classId( SegmentId id ) const
   return QString();
 }
 
-QgsFeatureIds ReosPolylineStructureVectorLayer::classIdToSegments( const QString &classId )
+QgsFeatureIds ReosPolylineStructureVectorLayer::classIdToSegments( const QString &classId ) const
 {
   QgsFeatureIds ret;
 
@@ -1333,6 +1333,7 @@ QList<VertexP> ReosPolylineStructureVectorLayer::boundaryFromClassId( const QStr
   // search for the first with classId
 
   QList<VertexP> vertices;
+  QgsFeatureIds ids = classIdToSegments( clId );
 
   //firt find one that is not from the class to be sure to have all from the beginning of the classe
   int index = -1;
@@ -1340,20 +1341,13 @@ QList<VertexP> ReosPolylineStructureVectorLayer::boundaryFromClassId( const QStr
   {
     VertexP vert = mBoundariesVertex.at( i );
     const QSet<SegmentId> al = vert->attachedLines();
-    bool found = false;
-    for ( SegmentId sid : al )
-      if ( classId( sid ) == clId )
-      {
-        found = true;
-        break;
-      }
-
-    if ( !found )
+    if ( !al.intersects( ids ) )
     {
       index = i;
       break;
     }
   }
+
 
   if ( index == -1 )
   {
@@ -1373,13 +1367,11 @@ QList<VertexP> ReosPolylineStructureVectorLayer::boundaryFromClassId( const QStr
     VertexP vert = mBoundariesVertex.at( index );
     const QSet<SegmentId> al = vert->attachedLines();
     bool inClass = false;
-    for ( SegmentId sid : al )
-      if ( classId( sid ) == clId )
-      {
-        vertices.append( vert );
-        found = true;
-        inClass = true;
-      }
+    if ( al.intersects( ids ) )
+    {
+      found = true;
+      inClass = true;
+    }
 
     if ( !inClass && found )
       break;
@@ -1725,6 +1717,11 @@ void ReosPolylineStructureVectorLayer::changeClassValue( const QString &classId,
   mVectorLayer->beginEditCommand( tr( "Rename class" ) );
   mVectorLayer->undoStack()->push( new ReosPolylineStructureVectorLayeChangeClassValue( classId, value, this ) );
   mVectorLayer->endEditCommand();
+}
+
+QVariant ReosPolylineStructureVectorLayer::classValue( const QString &classId ) const
+{
+  return mClassIds.value( classId, QVariant() );
 }
 
 QStringList ReosPolylineStructureVectorLayer::classes() const
