@@ -52,6 +52,7 @@ void ReosPolylineStructureVectorLayer::init()
   mVectorLayer->undoStack()->blockSignals( false );
 
   connect( mVectorLayer->undoStack(), &QUndoStack::indexChanged, this, [this] { mRawLinesDirty = true; } );
+  connect( mVectorLayer->undoStack(), &QUndoStack::indexChanged, this, [this] { mBoundaryPolygonCache.clear();mBoundaryClassIdCache.clear(); } );
   connect( mVectorLayer->undoStack(), &QUndoStack::indexChanged, this, &ReosDataObject::dataChanged );
   connect( mVectorLayer.get(), &QgsVectorLayer::geometryChanged, this, &ReosPolylinesStructure::geometryChanged );
 
@@ -585,28 +586,35 @@ QLineF ReosPolylineStructureVectorLayer::line( qint64 lineId, const QString &des
 
 QPolygonF ReosPolylineStructureVectorLayer::boundary( const QString &destinationCrs ) const
 {
-  if ( mBoundariesVertex.size() > 0 )
+  if ( mBoundaryPolygonCache.empty() || mBoundaryPolygonCacheCrs != destinationCrs )
   {
-    QPolygonF ret( mBoundariesVertex.size() );
-    const QgsCoordinateTransform transform( toDestinationTransform( destinationCrs ) );
-    for ( int i = 0; i < mBoundariesVertex.count(); ++i )
+    mBoundaryPolygonCacheCrs = destinationCrs;
+    if ( mBoundariesVertex.size() > 0 )
     {
-      const VertexP &vert = mBoundariesVertex.at( i );
-      ret[i] = vert->position( transform );
+      mBoundaryPolygonCache.resize( mBoundariesVertex.size() );
+      const QgsCoordinateTransform transform( toDestinationTransform( destinationCrs ) );
+      for ( int i = 0; i < mBoundariesVertex.count(); ++i )
+      {
+        const VertexP &vert = mBoundariesVertex.at( i );
+        mBoundaryPolygonCache[i] = vert->position( transform );
+      }
     }
-
-    return ret;
+    else
+    {
+      mBoundaryPolygonCache = QPolygonF();
+    }
   }
 
-  return QPolygonF();
+  return mBoundaryPolygonCache;
 }
 
 QList<ReosGeometryStructureVertex *> ReosPolylineStructureVectorLayer::boundaryVertices() const
 {
   QList<ReosGeometryStructureVertex *> ret;
 
-  for ( const VertexP &vert : std::as_const( mBoundariesVertex ) )
-    ret.append( vert );
+  ret.resize( mBoundariesVertex.count() );
+  for ( qsizetype i = 0; i < mBoundariesVertex.count(); ++i )
+    ret[i] = mBoundariesVertex.at( i );
 
   return ret;
 }
@@ -614,14 +622,20 @@ QList<ReosGeometryStructureVertex *> ReosPolylineStructureVectorLayer::boundaryV
 
 QString ReosPolylineStructureVectorLayer::boundaryClassId( int i ) const
 {
+  auto it = mBoundaryClassIdCache.find( i );
+  if ( it != mBoundaryClassIdCache.end() )
+    return it.value();
+
   VertexP v1 = mBoundariesVertex.at( i );
   VertexP v2 = mBoundariesVertex.at( ( i + 1 ) % mBoundariesVertex.count() );
-
+  QString ret;
   SegmentId sid = 0;
-  if ( !segmentId( v1, v2, sid ) )
-    return QString();
+  if ( segmentId( v1, v2, sid ) )
+    ret = classId( sid );
 
-  return classId( sid );
+  mBoundaryClassIdCache.insert( i, ret );
+
+  return ret;
 }
 
 void ReosPolylineStructureVectorLayer::reset( const Data &data, const QString &crs )
@@ -1304,10 +1318,8 @@ QList<VertexP> ReosPolylineStructureVectorLayer::searchVerticesPolygon( const Qg
 
 QString ReosPolylineStructureVectorLayer::classId( SegmentId id ) const
 {
-  QgsFeatureIterator it = mVectorLayer->getFeatures( QgsFeatureIds( { id } ) );
-
-  QgsFeature feat;
-  if ( it.nextFeature( feat ) )
+  QgsFeature feat = mVectorLayer->getFeature( id );
+  if ( feat.isValid() )
     return feat.attribute( 0 ).toString();
 
   return QString();
@@ -1842,21 +1854,23 @@ QPointF ReosStructureVertexHandler_p::position( const QgsCoordinateTransform &tr
   if ( !mSource || mLinkedSegments.isEmpty() )
     return QPointF();
 
-  const PositionInFeature &pf = mLinkedSegments.at( 0 );
-
-  const QgsPoint &pt = mSource->getGeometry( pf.fid ).vertexAt( pf.pos );
+  if ( !mCachedPosition )
+  {
+    const PositionInFeature &pf = mLinkedSegments.at( 0 );
+    mCachedPosition.reset( new QgsPoint( mSource->getGeometry( pf.fid ).vertexAt( pf.pos ) ) );
+  }
 
   if ( transform.isValid() )
   {
     try
     {
-      return transform.transform( pt ).toQPointF();
+      return transform.transform( *mCachedPosition.get() ).toQPointF();
     }
     catch ( ... )
     {}
   }
 
-  return pt.toQPointF();
+  return mCachedPosition.get()->toQPointF();
 }
 
 SegmentId ReosStructureVertexHandler_p::firstLinkedLine( int posInLine ) const
@@ -1886,6 +1900,8 @@ void ReosStructureVertexHandler_p::move( const QgsPointXY &newPosition )
     return;
   for ( const PositionInFeature &pos : std::as_const( mLinkedSegments ) )
     mSource->moveVertex( newPosition.x(), newPosition.y(), pos.fid, pos.pos );
+
+  mCachedPosition.reset( new QgsPoint( newPosition ) );
 }
 
 

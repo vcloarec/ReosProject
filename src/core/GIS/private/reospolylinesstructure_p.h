@@ -1,4 +1,4 @@
-/***************************************************************************
+﻿/***************************************************************************
   reospolylinesstructure_p.h - ReosPolylinesStructure_p
 
  ---------------------
@@ -83,6 +83,7 @@ class ReosStructureVertexHandler_p : public ReosGeometryStructureVertex
 
     QList<PositionInFeature> mLinkedSegments;
     QgsVectorLayer *mSource = nullptr;
+    std::unique_ptr<QgsPoint> mCachedPosition;
 
     friend class ReosPolylineStructureVectorLayerUndoCommandMergeVertex;
 };
@@ -150,8 +151,9 @@ class ReosPolylineStructureVectorLayer : public ReosPolylinesStructure, private 
     void removeBoundaryCondition( const QString &classID ) override;
 
     void changeClassValue( const QString &classId, const QVariant &value ) override;
+    QVariant classValue( const QString &classId ) const override;
     QStringList classes() const override;
-    QRectF classExtent( const QString &classId, const QString &destinationCrs ) const;
+    QRectF classExtent( const QString &classId, const QString &destinationCrs ) const override;
     QPointF boundaryConditionCenter( const QString &clId, const QString &destinationCrs ) const override;
 
     QVariant value( const QString &classId ) const override;
@@ -179,11 +181,17 @@ class ReosPolylineStructureVectorLayer : public ReosPolylinesStructure, private 
     double mTolerance = 0.01;
     QVariantMap mClassIds;
     // *******************************************
+    // Cache attributes **************************
     mutable bool mRawLinesDirty = true;
     mutable QString mCurrentLineCrs;
     mutable QVector<QLineF> mRawLines;
 
+    mutable QPolygonF mBoundaryPolygonCache;
+    mutable QMap<int, QString> mBoundaryClassIdCache;
+    mutable QString mBoundaryPolygonCacheCrs;
+
     mutable QCache<VertexP, VertexW> mVerticesBoundaryRequest;
+    // *******************************************
     VertexP boundaryVertex( VertexP vert ) const;
 
     VertexS purposeVertex( const QgsPointXY &point, double toleranceInLayerSystem );
