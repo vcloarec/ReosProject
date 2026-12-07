@@ -58,6 +58,7 @@ void ReosMapToolDrawPolygon::setFillColor( const QColor &color )
 void ReosMapTool::setCurrentToolInMap() const
 {
   tool_p()->canvas()->setMapTool( tool_p() );
+  tool_p()->activate();
   ReosApplication::setActiveWindow( mMap->mapCanvas() );
 }
 
