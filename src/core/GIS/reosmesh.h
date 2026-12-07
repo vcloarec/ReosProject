@@ -31,7 +31,7 @@
 
 class ReosMeshGenerator;
 struct ReosMeshFrameData;
-class ReosDigitalElevationModel;
+class ReosDigitalElevationModelRaster;
 class ReosTopographyCollection;
 class ReosParameterDouble;
 class ReosParameterInteger;
@@ -43,6 +43,15 @@ class ReosGisEngine;
 class ReosMeshDatasetSource;
 class ReosMesh;
 class ReosColorShaderSettings;
+class ReosHydraulicStructureBoundaryCondition;
+
+
+struct ReosBoundaryConditionVertices
+{
+    QVector<int> verticesIndex;
+    QPointer<ReosHydraulicStructureBoundaryCondition> boundaryCondition;
+};
+
 
 class ReosMeshQualityChecker : public ReosProcess
 {
@@ -94,7 +103,7 @@ class REOSCORE_EXPORT ReosMeshPointValue
     ~ReosMeshPointValue();
 
     ReosMeshPointValue( const ReosMeshPointValue &other );
-    ReosMeshPointValue( ReosMeshPointValue &&other );
+    ReosMeshPointValue( ReosMeshPointValue &&other ) noexcept;
 
     ReosMeshPointValue &operator=( const ReosMeshPointValue &other );
     ReosMeshPointValue &operator=( ReosMeshPointValue &&other );
@@ -320,7 +329,7 @@ class REOSCORE_EXPORT ReosMesh : public ReosRenderedObject
     virtual ReosProcess *applyTopographyOnVertices( ReosTopographyCollection *topographyCollection ) = 0;
 
     //! Apply the dem on the mesh
-    virtual void applyDemOnVertices( ReosDigitalElevationModel *dem, const QString &destnationCrs ) = 0;
+    virtual void applyDemOnVertices( ReosDigitalElevationModelRaster *dem, const QString &destnationCrs ) = 0;
 
     //! Apply a constant Z value on vertices
     virtual void applyConstantZValue( double zValue, const QString &destinationCrs ) = 0;

@@ -38,6 +38,8 @@ ReosImportHydraulicStructureDialog::ReosImportHydraulicStructureDialog( const Re
     ui->mComboImportSource->addItem( it.value(), it.key() );
   }
 
+  connect( ui->mComboImportSource, &QComboBox::currentIndexChanged, this, &ReosImportHydraulicStructureDialog::onEngineChanged );
+
   onEngineChanged();
 }
 

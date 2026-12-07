@@ -15,7 +15,7 @@ email                : vcloarec at gmail dot com
 
 #include "reosdigitalelevationmodel.h"
 
-ReosElevationOnPolylineProcess::ReosElevationOnPolylineProcess( ReosDigitalElevationModel *dem )
+ReosElevationOnPolylineProcess::ReosElevationOnPolylineProcess( ReosDigitalElevationModelRaster *dem )
   : ReosProcess()
   , mDem( dem )
 {}
@@ -45,4 +45,5 @@ void ReosElevationOnPolylineProcess::start()
 }
 
 ReosDigitalElevationModel::~ReosDigitalElevationModel()
-{}
+{
+}
