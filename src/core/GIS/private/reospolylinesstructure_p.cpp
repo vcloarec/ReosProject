@@ -17,6 +17,7 @@
 
 #include <QUuid>
 #include <QStack>
+#include <QElapsedTimer>
 
 #include <qgsproject.h>
 #include <qgscoordinatetransform.h>
@@ -969,6 +970,7 @@ VertexS ReosPolylineStructureVectorLayer::searchForVertexPrivate( QgsFeatureIter
     {
       selectedFid = feat.id();
       vertexIndex = closestIndex;
+      minDist = distance;
     }
   }
 
@@ -1054,7 +1056,6 @@ QList<QPointF> ReosPolylineStructureVectorLayer::intersectionPoints( const QLine
 
   QgsFeatureIterator fit = mVectorLayer->getFeatures( request );
   QgsFeature feat;
-
 
   auto searchIntersection = [this, &geom, &intersectPoint]( const QgsGeometry &existingGeom ) {
     const QgsGeometry intersectGeom = existingGeom.intersection( geom );
@@ -1331,8 +1332,8 @@ QgsFeatureIds ReosPolylineStructureVectorLayer::classIdToSegments( const QString
 QList<VertexP> ReosPolylineStructureVectorLayer::boundaryFromClassId( const QString &clId ) const
 {
   // search for the first with classId
-
   QList<VertexP> vertices;
+
   QgsFeatureIds ids = classIdToSegments( clId );
 
   //firt find one that is not from the class to be sure to have all from the beginning of the classe
@@ -1359,7 +1360,6 @@ QList<VertexP> ReosPolylineStructureVectorLayer::boundaryFromClassId( const QStr
 
   int start = index;
 
-  //index = ( index + 1 ) % mBoundariesVertex.size();
   bool found = false;
 
   do
