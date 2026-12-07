@@ -57,7 +57,7 @@ class ReosTelemacStructureImporter : public ReosStructureImporter
     QString crs() const override;
 
     QPolygonF domain() const override;
-
+    QList<QPolygonF> holes() const override;
     QVector<QVector<int>> boundarySegmentVertices() const override;
 
     QVector<QVector<QVector<int>>> holeSegmentVertices() const override;

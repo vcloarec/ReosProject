@@ -52,7 +52,7 @@ class ReosMapStructureExteriorItem : public QGraphicsItem
 {
   public:
     ReosMapStructureExteriorItem( ReosMapPolylinesStructure_p *parent );
-    void updatePosition( const ReosPolylinesStructure *structure, ReosMapPolylinesStructure_p *parent, const QString &destinationCrs );
+    void updatePosition( const ReosPolylinesStructure *structure, ReosMapPolylinesStructure_p *parent, const QString &destinationCrs, const QgsRectangle &extent );
     QRectF boundingRect() const override;
     void paint( QPainter *painter, const QStyleOptionGraphicsItem *, QWidget * ) override;
 
@@ -70,7 +70,7 @@ class ReosMapStructureLinesItem : public QGraphicsItem
 {
   public:
     ReosMapStructureLinesItem( ReosMapPolylinesStructure_p *parent );
-    void updatePosition( const ReosPolylinesStructure *structure, ReosMapPolylinesStructure_p *parent, const QString &destinationCrs );
+    void updatePosition( const ReosPolylinesStructure *structure, ReosMapPolylinesStructure_p *parent, const QString &destinationCrs, const QgsRectangle &destExtent );
     QRectF boundingRect() const override;
     void paint( QPainter *painter, const QStyleOptionGraphicsItem *, QWidget * ) override;
 

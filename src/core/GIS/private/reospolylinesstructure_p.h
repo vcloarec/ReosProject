@@ -135,7 +135,7 @@ class ReosPolylineStructureVectorLayer : public ReosPolylinesStructure, private 
     ReosMapExtent extent( const QString &crs ) const override;
     QPolygonF searchPolygon( const ReosSpatialPosition &position, bool allowBoundary = true ) const override;
     void addHolePoint( const ReosSpatialPosition &position ) override;
-    QList<QPointF> holePoints( const QString &destinationCrs ) const override;
+    QList<ReosHolePoint> holePoints( const QString &destinationCrs ) const override;
     int searchHolePoint( const ReosMapExtent &zone ) const override;
     void moveHolePoint( int index, const ReosSpatialPosition &position ) override;
     void removeHolePoint( int index ) override;
@@ -189,6 +189,9 @@ class ReosPolylineStructureVectorLayer : public ReosPolylinesStructure, private 
     mutable QPolygonF mBoundaryPolygonCache;
     mutable QMap<int, QString> mBoundaryClassIdCache;
     mutable QString mBoundaryPolygonCacheCrs;
+
+    mutable QList<ReosHolePoint> mTransformedHolePointsCache;
+    mutable QString mTransformedHolePointsCacheCrs;
 
     mutable QCache<VertexP, VertexW> mVerticesBoundaryRequest;
     // *******************************************

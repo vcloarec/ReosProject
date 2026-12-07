@@ -52,7 +52,11 @@ void ReosPolylineStructureVectorLayer::init()
   mVectorLayer->undoStack()->blockSignals( false );
 
   connect( mVectorLayer->undoStack(), &QUndoStack::indexChanged, this, [this] { mRawLinesDirty = true; } );
-  connect( mVectorLayer->undoStack(), &QUndoStack::indexChanged, this, [this] { mBoundaryPolygonCache.clear();mBoundaryClassIdCache.clear(); } );
+  connect( mVectorLayer->undoStack(), &QUndoStack::indexChanged, this, [this] {
+    mBoundaryPolygonCache.clear();
+    mBoundaryClassIdCache.clear();
+    mTransformedHolePointsCache.clear();
+  } );
   connect( mVectorLayer->undoStack(), &QUndoStack::indexChanged, this, &ReosDataObject::dataChanged );
   connect( mVectorLayer.get(), &QgsVectorLayer::geometryChanged, this, &ReosPolylinesStructure::geometryChanged );
 
@@ -1415,14 +1419,23 @@ void ReosPolylineStructureVectorLayer::addHolePoint( const ReosSpatialPosition &
   mVectorLayer->endEditCommand();
 }
 
-QList<QPointF> ReosPolylineStructureVectorLayer::holePoints( const QString &destinationCrs ) const
+QList<ReosHolePoint> ReosPolylineStructureVectorLayer::holePoints( const QString &destinationCrs ) const
 {
-  QList<QPointF> ret;
-  QgsCoordinateTransform transform = toDestinationTransform( destinationCrs );
-  for ( const QgsPointXY &pt : mHolePoints )
-    ret.append( transformCoordinates( pt, transform ).toQPointF() );
+  if ( mTransformedHolePointsCache.empty() || destinationCrs != mTransformedHolePointsCacheCrs )
+  {
+    mTransformedHolePointsCache.clear();
+    QgsCoordinateTransform transform = toDestinationTransform( destinationCrs );
+    for ( const QgsPointXY &pt : mHolePoints )
+    {
+      ReosHolePoint hpt( transformCoordinates( pt, transform ).toQPointF() );
+      hpt.valid = !searchPolygon( ReosSpatialPosition( pt.toQPointF(), destinationCrs ), false ).empty();
+      mTransformedHolePointsCache.append( hpt );
+    }
 
-  return ret;
+    mTransformedHolePointsCacheCrs = destinationCrs;
+  }
+
+  return mTransformedHolePointsCache;
 }
 
 int ReosPolylineStructureVectorLayer::searchHolePoint( const ReosMapExtent &zone ) const

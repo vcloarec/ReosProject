@@ -206,7 +206,7 @@ void ReosMapToolEditPolylineStructure_p::canvasMoveEvent( QgsMapMouseEvent *e )
           mMovingHolePointIndex = mStructure->searchHolePoint( sr );
           if ( mMovingHolePointIndex != -1 )
           {
-            const QPointF holePointPosition = mStructure->holePoints( mapCrs() ).at( mMovingHolePointIndex );
+            const QPointF holePointPosition = mStructure->holePoints( mapCrs() ).at( mMovingHolePointIndex ).position;
             mVertexMarker->setCenter( holePointPosition );
             mVertexMarker->setVisible( true );
             return;

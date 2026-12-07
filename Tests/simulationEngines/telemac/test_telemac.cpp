@@ -570,7 +570,7 @@ void ReosTelemacTesting::importStructureWithHoles()
 
   ReosHydraulicStructure2D *structure = ReosHydraulicStructure2D::create( importer.get(), coreModule->hydraulicNetwork()->context() );
 
-  QList<QPointF> holePoints = structure->geometryStructure()->holePoints( QString() );
+  QList<ReosHolePoint> holePoints = structure->geometryStructure()->holePoints( QString() );
   QCOMPARE( holePoints.count(), 3 );
 
   QList<ReosHydraulicStructureBoundaryCondition *> bcs = structure->boundaryConditions();
