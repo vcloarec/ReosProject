@@ -189,7 +189,7 @@ ReosMapStructureLinesItem::ReosMapStructureLinesItem( ReosMapPolylinesStructure_
   setZValue( 10 );
 }
 
-void ReosMapStructureLinesItem::updatePosition( const ReosPolylinesStructure *structure, ReosMapPolylinesStructure_p *parent, const QString &destinationCrs )
+void ReosMapStructureLinesItem::updatePosition( const ReosPolylinesStructure *structure, ReosMapPolylinesStructure_p *parent, const QString &destinationCrs, const QgsRectangle &destExtent )
 {
   prepareGeometryChange();
   mLinesInLocalView.clear();
@@ -266,7 +266,6 @@ ReosMapStructureHolePointsItem::ReosMapStructureHolePointsItem( ReosMapPolylines
 void ReosMapStructureHolePointsItem::updatePosition( const ReosPolylinesStructure *structure, ReosMapPolylinesStructure_p *parent, const QString &destinationCrs )
 {
   prepareGeometryChange();
-  const QList<QPointF> points = structure->holePoints( destinationCrs );
   const QList<ReosHolePoint> points = structure->holePoints( destinationCrs );
   mViewPoints.clear();
   mPointValidity.clear();  
