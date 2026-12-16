@@ -58,6 +58,10 @@ class ReosTelemacBoundaries
 
     static void createBoundaries( ReosMesh *mesh, const QString &boudaryFilePath, const QVector< QVector<int>> boundariesVertices, const QList<ReosHydraulicStructureBoundaryCondition *> &reosBoundary );
 
+    bool isValid() const { return !mEnvelop.isEmpty(); }
+    //! One-based CLI row of the first isolated vertex, or zero if none was found.
+    int isolatedVertexRow() const { return mIsolatedVertexRow; }
+
     int boundaryVertexCount() const;
     QList<int> boundaryVertexIndexes() const;
     QPolygonF envelop() const;
@@ -72,12 +76,15 @@ class ReosTelemacBoundaries
     QVector<int> ipobo( ReosMesh *mesh );
 
   private:
+    int mIsolatedVertexRow = 0;
+    void initialize( ReosMesh *mesh, const QMap<int, int> &verticesToTelemacIndex );
+
     QString mBoundaryFilePath;
     QPolygonF mEnvelop;
     QList<QPolygonF> mHoles;
     QList<TelemacBoundaryLine> mTelemacBoundaryVertex;
     QList<ReosHydraulicStructureBoundaryCondition::Type> mBoundaryConditionTypes;
-    QList<QSet<int>> mLiquidDomainSegmentIndex;
+    QList<QList<int>> mLiquidDomainSegmentIndex;
     QVector<QVector<int>> mBoundarySegmentVertices;
     QVector<QVector<QVector<int>>> mHoleSegmentVertices;
 
@@ -92,7 +99,7 @@ class ReosTelemacBoundaries
       QVector<QVector<int>> &boundarySegmentVertices,
       QVector<QVector<QVector<int>>> &holesSegmentVertices,
       QList<ReosHydraulicStructureBoundaryCondition::Type> &boundaryConditionTypes,
-      QList<QSet<int> > &liquidDomainSegmentIndex,
+      QList<QList<int> > &liquidDomainSegmentIndex,
       QPolygonF &envelop,
       QList<QPolygonF> &holesEvelops );
 };

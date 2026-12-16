@@ -12,6 +12,7 @@ email                : vcloarec at gmail dot com
  *   (at your option) any later version.                                   *
  *                                                                         *
  ***************************************************************************/
+#include <algorithm>
 #include <filesystem>
 #include <QObject>
 #include <QtTest/QtTest>
@@ -112,6 +113,16 @@ void ReosTelemacTesting::reosSelafin()
   QCOMPARE( mesh.holesVertices, newMeshData.holesVertices );
   QCOMPARE( mesh.vertexCoordinates, newMeshData.vertexCoordinates );
   QVERIFY( newMeshData.hasZ );
+
+  filePath = testFile( "/telemac/donau/geo_donau.slf" );
+
+  QMap<double, QList<double>> variableValues = ReosSelafin::loadVariable( filePath, QStringLiteral( "BOTTOM FRICTION" ), ok );
+  QVERIFY( ok );
+  QCOMPARE( variableValues.count(), 1 );
+  QVERIFY( variableValues.contains( 352000.0 ) );
+  QCOMPARE( variableValues.values().at( 0 ).count(), 47543 );
+
+  QMap< double, QList<QList<QPolygonF>>> polygonided = ReosSelafin::polygonizeMesh( filePath, QStringLiteral( "BOTTOM FRICTION" ), 0, ok );
 }
 
 
@@ -258,6 +269,180 @@ void ReosTelemacTesting::telemacBoundaries()
 
   QCOMPARE( bcLevel->time.at( 3 ), 50000.0 );
   QCOMPARE( bcLevel->value.at( 3 ), 0.5 );
+
+  std::unique_ptr<ReosMesh> estimationMesh( ReosMesh::createMeshFrameFromFile( testFile( "/telemac/estimation/geo_estimation.slf" ), QString(), message ) );
+  ReosTelemacBoundaries solidBoundaries( estimationMesh.get(), testFile( "/telemac/boundaries/01_solid.cli" ) );
+
+  QCOMPARE( 85, solidBoundaries.boundaryVertexCount() );
+  QCOMPARE( QPolygonF( { QPointF( 0.0, 0.0 ), QPointF( 500.0, 0.0 ), QPointF( 500.0, 100.0 ), QPointF( 0.0, 100.0 ) } ), solidBoundaries.envelop() );
+  QCOMPARE( solidBoundaries.holes().count(), 0 );
+  QCOMPARE( solidBoundaries.boundaryConditionTypes().count(), 0 );
+  QCOMPARE( solidBoundaries.liquidDomainSegmentIndex().count(), 0 );
+
+  ReosTelemacBoundaries allFlowBoundaries( estimationMesh.get(), testFile( "/telemac/boundaries/02_all_flow.cli" ) );
+
+  QCOMPARE( 85, allFlowBoundaries.boundaryVertexCount() );
+  QCOMPARE( solidBoundaries.envelop(), allFlowBoundaries.envelop() );
+  QCOMPARE( allFlowBoundaries.holes().count(), 0 );
+  QCOMPARE( allFlowBoundaries.boundaryConditionTypes().count(), 1 );
+  QCOMPARE( allFlowBoundaries.boundaryConditionTypes().at( 0 ), ReosHydraulicStructureBoundaryCondition::Type::InputFlow );
+  QCOMPARE( allFlowBoundaries.liquidDomainSegmentIndex().count(), 1 );
+  QList<int> flowSegments = allFlowBoundaries.liquidDomainSegmentIndex().at( 0 );
+  QCOMPARE( flowSegments, QList<int>( { 0, 1, 2, 3 } ) );
+
+  ReosTelemacBoundaries singleBoundaries( estimationMesh.get(), testFile( "/telemac/boundaries/03_single.cli" ) );
+
+  QCOMPARE( 85, singleBoundaries.boundaryVertexCount() );
+  QCOMPARE( QPolygonF( { QPointF( 0.0, 0.0 ), QPointF( 90.80537414550781, 0.0 ), QPointF( 200.24639892578125, 0.0 ),
+                         QPointF( 500.0, 0.0 ), QPointF( 500.0, 100.0 ), QPointF( 0.0, 100.0 ) } ), singleBoundaries.envelop() );
+  QCOMPARE( singleBoundaries.holes().count(), 0 );
+  QCOMPARE( singleBoundaries.boundaryConditionTypes().count(), 1 );
+  QCOMPARE( singleBoundaries.boundaryConditionTypes().at( 0 ), ReosHydraulicStructureBoundaryCondition::Type::InputFlow );
+  QCOMPARE( singleBoundaries.liquidDomainSegmentIndex().count(), 1 );
+  QCOMPARE( singleBoundaries.liquidDomainSegmentIndex().at( 0 ), QList<int>( { 1 } ) );
+
+  ReosTelemacBoundaries singleWrapBoundaries( estimationMesh.get(), testFile( "/telemac/boundaries/04_single_wrap.cli" ) );
+
+  QCOMPARE( 85, singleWrapBoundaries.boundaryVertexCount() );
+  QCOMPARE( QPolygonF( { QPointF( 0.0, 0.0 ), QPointF( 49.99293518066406, 0.0 ), QPointF( 500.0, 0.0 ),
+                         QPointF( 500.0, 100.0 ), QPointF( 0.0, 100.0 ), QPointF( 0.0, 60.0 ) } ), singleWrapBoundaries.envelop() );
+  QCOMPARE( singleWrapBoundaries.holes().count(), 0 );
+  QCOMPARE( singleWrapBoundaries.boundaryConditionTypes().count(), 1 );
+  QCOMPARE( singleWrapBoundaries.boundaryConditionTypes().at( 0 ), ReosHydraulicStructureBoundaryCondition::Type::InputFlow );
+  QCOMPARE( singleWrapBoundaries.liquidDomainSegmentIndex().count(), 1 );
+  QCOMPARE( singleWrapBoundaries.liquidDomainSegmentIndex().at( 0 ), QList<int>( { 5, 0 } ) );
+
+  ReosTelemacBoundaries twoBoundaries( estimationMesh.get(), testFile( "/telemac/boundaries/05_two.cli" ) );
+
+  QCOMPARE( 85, twoBoundaries.boundaryVertexCount() );
+  QCOMPARE( singleBoundaries.envelop(), twoBoundaries.envelop() );
+  QCOMPARE( twoBoundaries.holes().count(), 0 );
+  QCOMPARE( twoBoundaries.boundaryConditionTypes().count(), 2 );
+  QCOMPARE( twoBoundaries.boundaryConditionTypes().at( 0 ), ReosHydraulicStructureBoundaryCondition::Type::InputFlow );
+  QCOMPARE( twoBoundaries.boundaryConditionTypes().at( 1 ), ReosHydraulicStructureBoundaryCondition::Type::OutputLevel );
+  QCOMPARE( twoBoundaries.liquidDomainSegmentIndex().count(), 2 );
+  QCOMPARE( twoBoundaries.liquidDomainSegmentIndex().at( 0 ), QList<int>( { 1 } ) );
+  QCOMPARE( twoBoundaries.liquidDomainSegmentIndex().at( 1 ), QList<int>( { 3 } ) );
+
+  ReosTelemacBoundaries sameTypeBoundaries( estimationMesh.get(), testFile( "/telemac/boundaries/06_same_type.cli" ) );
+
+  QCOMPARE( 85, sameTypeBoundaries.boundaryVertexCount() );
+  QCOMPARE( twoBoundaries.envelop(), sameTypeBoundaries.envelop() );
+  QCOMPARE( sameTypeBoundaries.holes().count(), 0 );
+  QCOMPARE( sameTypeBoundaries.boundaryConditionTypes().count(), 2 );
+  QCOMPARE( sameTypeBoundaries.boundaryConditionTypes().at( 0 ), ReosHydraulicStructureBoundaryCondition::Type::InputFlow );
+  QCOMPARE( sameTypeBoundaries.boundaryConditionTypes().at( 1 ), ReosHydraulicStructureBoundaryCondition::Type::InputFlow );
+  QCOMPARE( sameTypeBoundaries.liquidDomainSegmentIndex().count(), 2 );
+  QCOMPARE( sameTypeBoundaries.liquidDomainSegmentIndex().at( 0 ), QList<int>( { 1 } ) );
+  QCOMPARE( sameTypeBoundaries.liquidDomainSegmentIndex().at( 1 ), QList<int>( { 3 } ) );
+
+  ReosTelemacBoundaries startAtFirstBoundaries( estimationMesh.get(), testFile( "/telemac/boundaries/07_start_at_first.cli" ) );
+
+  QCOMPARE( 85, startAtFirstBoundaries.boundaryVertexCount() );
+  QCOMPARE( QPolygonF( { QPointF( 0.0, 0.0 ), QPointF( 90.80537414550781, 0.0 ), QPointF( 500.0, 0.0 ),
+                         QPointF( 500.0, 100.0 ), QPointF( 0.0, 100.0 ) } ), startAtFirstBoundaries.envelop() );
+  QCOMPARE( startAtFirstBoundaries.holes().count(), 0 );
+  QCOMPARE( startAtFirstBoundaries.boundaryConditionTypes().count(), 2 );
+  QCOMPARE( startAtFirstBoundaries.boundaryConditionTypes().at( 0 ), ReosHydraulicStructureBoundaryCondition::Type::InputFlow );
+  QCOMPARE( startAtFirstBoundaries.boundaryConditionTypes().at( 1 ), ReosHydraulicStructureBoundaryCondition::Type::OutputLevel );
+  QCOMPARE( startAtFirstBoundaries.liquidDomainSegmentIndex().count(), 2 );
+  QCOMPARE( startAtFirstBoundaries.liquidDomainSegmentIndex().at( 0 ), QList<int>( { 0 } ) );
+  QCOMPARE( startAtFirstBoundaries.liquidDomainSegmentIndex().at( 1 ), QList<int>( { 2 } ) );
+
+  ReosTelemacBoundaries endAtFirstBoundaries( estimationMesh.get(), testFile( "/telemac/boundaries/08_end_at_first.cli" ) );
+
+  QCOMPARE( 85, endAtFirstBoundaries.boundaryVertexCount() );
+  QCOMPARE( solidBoundaries.envelop(), endAtFirstBoundaries.envelop() );
+  QCOMPARE( endAtFirstBoundaries.holes().count(), 0 );
+  QCOMPARE( endAtFirstBoundaries.boundaryConditionTypes().count(), 2 );
+  QCOMPARE( endAtFirstBoundaries.boundaryConditionTypes().at( 0 ), ReosHydraulicStructureBoundaryCondition::Type::OutputLevel );
+  QCOMPARE( endAtFirstBoundaries.boundaryConditionTypes().at( 1 ), ReosHydraulicStructureBoundaryCondition::Type::InputFlow );
+  QCOMPARE( endAtFirstBoundaries.liquidDomainSegmentIndex().count(), 2 );
+  QCOMPARE( endAtFirstBoundaries.liquidDomainSegmentIndex().at( 0 ), QList<int>( { 1 } ) );
+  QCOMPARE( endAtFirstBoundaries.liquidDomainSegmentIndex().at( 1 ), QList<int>( { 3 } ) );
+
+  ReosTelemacBoundaries endAtLastBoundaries( estimationMesh.get(), testFile( "/telemac/boundaries/09_end_at_last.cli" ) );
+
+  QCOMPARE( 85, endAtLastBoundaries.boundaryVertexCount() );
+  QCOMPARE( QPolygonF( { QPointF( 0.0, 0.0 ), QPointF( 500.0, 0.0 ), QPointF( 500.0, 100.0 ),
+                         QPointF( 0.0, 100.0 ), QPointF( 0.0, 10.0 ) } ), endAtLastBoundaries.envelop() );
+  QCOMPARE( endAtLastBoundaries.holes().count(), 0 );
+  QCOMPARE( endAtLastBoundaries.boundaryConditionTypes().count(), 2 );
+  QCOMPARE( endAtLastBoundaries.boundaryConditionTypes().at( 0 ), ReosHydraulicStructureBoundaryCondition::Type::OutputLevel );
+  QCOMPARE( endAtLastBoundaries.boundaryConditionTypes().at( 1 ), ReosHydraulicStructureBoundaryCondition::Type::InputFlow );
+  QCOMPARE( endAtLastBoundaries.liquidDomainSegmentIndex().count(), 2 );
+  QCOMPARE( endAtLastBoundaries.liquidDomainSegmentIndex().at( 0 ), QList<int>( { 1 } ) );
+  QCOMPARE( endAtLastBoundaries.liquidDomainSegmentIndex().at( 1 ), QList<int>( { 3 } ) );
+
+  ReosTelemacBoundaries startAtLastBoundaries( estimationMesh.get(), testFile( "/telemac/boundaries/10_start_at_last.cli" ) );
+
+  QCOMPARE( 85, startAtLastBoundaries.boundaryVertexCount() );
+  QCOMPARE( QPolygonF( { QPointF( 0.0, 0.0 ), QPointF( 90.80537414550781, 0.0 ), QPointF( 500.0, 0.0 ),
+                         QPointF( 500.0, 100.0 ), QPointF( 0.0, 100.0 ), QPointF( 0.0, 10.0 ) } ), startAtLastBoundaries.envelop() );
+  QCOMPARE( startAtLastBoundaries.holes().count(), 0 );
+  QCOMPARE( startAtLastBoundaries.boundaryConditionTypes().count(), 2 );
+  QCOMPARE( startAtLastBoundaries.boundaryConditionTypes().at( 0 ), ReosHydraulicStructureBoundaryCondition::Type::InputFlow );
+  QCOMPARE( startAtLastBoundaries.boundaryConditionTypes().at( 1 ), ReosHydraulicStructureBoundaryCondition::Type::OutputLevel );
+  QCOMPARE( startAtLastBoundaries.liquidDomainSegmentIndex().count(), 2 );
+  QCOMPARE( startAtLastBoundaries.liquidDomainSegmentIndex().at( 0 ), QList<int>( { 5, 0 } ) );
+  QCOMPARE( startAtLastBoundaries.liquidDomainSegmentIndex().at( 1 ), QList<int>( { 2 } ) );
+
+  // Contour vertices use one-based CLI rows. Segment indices use the simplified contour.
+  using BoundaryType = ReosHydraulicStructureBoundaryCondition::Type;
+  BoundaryType flow = BoundaryType::InputFlow;
+  BoundaryType level = BoundaryType::OutputLevel;
+  const QList<int> meshVertices = solidBoundaries.boundaryVertexIndexes();
+  const auto checkBoundaries = [&]( const QString &fileName, const QList<int> &contourRows,
+                                    const QList<BoundaryType> &types, const QList<QList<int>> &segments )
+  {
+    qInfo() << "Checking TELEMAC boundaries in" << fileName;
+    ReosTelemacBoundaries actual( estimationMesh.get(), testFile( "/telemac/boundaries/" + fileName ) );
+    QPolygonF expectedContour;
+    for ( int row : contourRows )
+      expectedContour.append( estimationMesh->vertexPosition( meshVertices.at( row - 1 ) ) );
+
+    QVERIFY( actual.isValid() );
+    QCOMPARE( actual.boundaryVertexCount(), 85 );
+    QCOMPARE( actual.envelop(), expectedContour );
+    QCOMPARE( actual.holes().count(), 0 );
+    QCOMPARE( actual.boundaryConditionTypes(), types );
+    QCOMPARE( actual.liquidDomainSegmentIndex(), segments );
+  };
+  checkBoundaries( "11_wrap.cli", { 1, 10, 42, 47, 76 }, { flow, level }, { { 4, 0 }, { 2 } } );
+  checkBoundaries( "12_wrap_same_type.cli", { 1, 10, 42, 47, 76 }, { flow, flow }, { { 4, 0 }, { 2 } } );
+  checkBoundaries( "13_wrap_three.cli", { 1, 5, 15, 23, 42, 47, 76, 80 }, { flow, level, flow }, { { 7, 0 }, { 2 }, { 4 } } );
+  checkBoundaries( "14_wrap_level.cli", { 1, 5, 15, 23, 42, 47, 76, 80 }, { level, flow, level }, { { 7, 0 }, { 2 }, { 4 } } );
+  checkBoundaries( "15_minimal.cli", { 1, 10, 11, 42, 43, 47, 76 }, { flow, level }, { { 1 }, { 3 } } );
+  checkBoundaries( "16_minimal_first.cli", { 1, 2, 42, 43, 47, 76 }, { flow, level }, { { 0 }, { 2 } } );
+  checkBoundaries( "17_minimal_last.cli", { 1, 42, 43, 47, 76, 84, 85 }, { level, flow }, { { 1 }, { 5 } } );
+  checkBoundaries( "18_minimal_closure.cli", { 1, 42, 43, 47, 76, 85 }, { level, flow }, { { 1 }, { 5 } } );
+  checkBoundaries( "19_two_solid_nodes.cli", { 1, 10, 20, 23, 30, 42, 47, 76 }, { flow, level }, { { 1 }, { 3 } } );
+
+  // A segment joining different liquid types belongs to neither uniform boundary.
+  checkBoundaries( "20_adjacent.cli", { 1, 10, 20, 21, 30, 42, 47, 76 }, { flow, level }, { { 1 }, { 3 } } );
+  checkBoundaries( "21_adjacent_wrap.cli", { 1, 5, 6, 12, 42, 47, 76, 80 }, { flow, level }, { { 7, 0 }, { 2 } } );
+  checkBoundaries( "22_change_at_closure.cli", { 1, 10, 42, 47, 76, 85 }, { level, flow }, { { 0 }, { 4 } } );
+  checkBoundaries( "23_all_mixed.cli", { 1, 40, 41, 42, 47, 76, 85 }, { flow, level }, { { 0 }, { 2, 3, 4, 5 } } );
+
+  checkBoundaries( "24_almost_all.cli", { 1, 3, 42, 47, 76, 85 }, { flow }, { { 1, 2, 3, 4 } } );
+  checkBoundaries( "25_reference.cli", { 1, 10, 20, 30, 35, 42, 47, 76 }, { flow, flow, level }, { { 1 }, { 3 }, { 5 } } );
+  checkBoundaries( "26_insert_same.cli", { 1, 10, 20, 23, 26, 30, 35, 42, 47, 76 }, { flow, flow, flow, level }, { { 1 }, { 3 }, { 5 }, { 7 } } );
+  checkBoundaries( "27_insert_other.cli", { 1, 10, 20, 23, 26, 30, 35, 42, 47, 76 }, { flow, level, flow, level }, { { 1 }, { 3 }, { 5 }, { 7 } } );
+  checkBoundaries( "28_change_type.cli", { 1, 10, 20, 30, 35, 42, 47, 76 }, { flow, level, level }, { { 1 }, { 3 }, { 5 } } );
+  checkBoundaries( "29_shift.cli", { 1, 12, 22, 29, 34, 42, 44, 47, 49, 76 }, { flow, flow, level }, { { 1 }, { 3 }, { 6, 7 } } );
+  checkBoundaries( "30_replace.cli", { 1, 10, 20, 36, 39, 42, 47, 76 }, { flow, flow, level }, { { 1 }, { 3 }, { 5 } } );
+
+  const auto checkIsolatedVertex = [&]( const QString &fileName, int row )
+  {
+    ReosTelemacBoundaries actual( estimationMesh.get(), testFile( "/telemac/boundaries/" + fileName ) );
+    QVERIFY( !actual.isValid() );
+    QCOMPARE( actual.isolatedVertexRow(), row );
+    QVERIFY( actual.envelop().isEmpty() );
+    QVERIFY( actual.boundaryConditionTypes().isEmpty() );
+    QVERIFY( actual.liquidDomainSegmentIndex().isEmpty() );
+  };
+  checkIsolatedVertex( "31_isolated_flow.cli", 10 );
+  checkIsolatedVertex( "32_isolated_wall.cli", 21 );
 }
 
 void ReosTelemacTesting::telemacBoundariesWithHoles()
@@ -511,6 +696,14 @@ void ReosTelemacTesting::importStructureBridge()
 
   QCOMPARE( mesh->vertexCount(), 2626 );
   QVERIFY( !std::isnan( mesh->vertexElevation( 5 ) ) );
+
+  ReosTopographyCollection *topoCollection = structure->topographyCollecion();
+  QVERIFY( topoCollection );
+  QCOMPARE( topoCollection->topographyCount(), 1 );
+
+  topoCollection->prepare( QString() );
+  double z = topoCollection->elevationAt( QPointF( 615.3, 130.1 ) );
+  QVERIFY( equal( z, 0.3847, 0.001 ) );
 
   QVERIFY( structure->currentSimulation() );
   if ( false && !structure->currentSimulation()->hasResult( context.currentSchemeId() ) )

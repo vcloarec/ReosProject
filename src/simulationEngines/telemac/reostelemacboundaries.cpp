@@ -29,39 +29,22 @@ ReosTelemacBoundaries::ReosTelemacBoundaries( ReosMesh *mesh, const QString &bou
     QMap<int, int> verticesToTelemacIndex;
     mTelemacBoundaryVertex = populateTelemacBoundaryVertexFromFile( boudaryFilePath, verticesToTelemacIndex );
 
-    QList<int> allVertices;
-    for ( const TelemacBoundaryLine &bound : std::as_const( mTelemacBoundaryVertex ) )
-      allVertices.append( bound.vertIndex - 1 );
-
-    QList<int> exteriorVerticesIndex;
-    QList<QList<int>> holesVerticesIndex;
-    resolveExteriorAndHoles( mesh, allVertices, mTelemacBoundaryVertex, exteriorVerticesIndex, holesVerticesIndex );
-
-    populateEnvelopFromTelemacBoundaryVertex( mesh,
-                                              mTelemacBoundaryVertex,
-                                              exteriorVerticesIndex,
-                                              holesVerticesIndex,
-                                              verticesToTelemacIndex,
-                                              mBoundarySegmentVertices,
-                                              mHoleSegmentVertices,
-                                              mBoundaryConditionTypes,
-                                              mLiquidDomainSegmentIndex,
-                                              mEnvelop,
-                                              mHoles );
+    initialize( mesh, verticesToTelemacIndex );
   }
 }
 
 ReosTelemacBoundaries::ReosTelemacBoundaries( ReosMesh *mesh, QVector<ReosBoundaryConditionVertices> boundariesVertices )
 {
   // constraint for TElEMAC:
-  // - Start from the vertices with X+Y is minimum
+  // - Start from the vertices with X+Y is minimum, if same minimum with 10-4 tolerance, use the min Y
   // - counterclockwise
 
-  if ( !mesh )
+  if ( !mesh || boundariesVertices.isEmpty() || mesh->vertexCount() == 0 )
     return;
   //First find the segment that start with min(X+Y) and the Y min (X min if tied) to find the direction
   int startSegmentIndex = 0;
   double xpy = std::numeric_limits<double>::max();
+  double yfor_xpy = std::numeric_limits<double>::max();
   int minYSgementIndex = 0;
   double yMin = std::numeric_limits<double>::max();
   double assocXMin = std::numeric_limits<double>::max();
@@ -76,10 +59,14 @@ ReosTelemacBoundaries::ReosTelemacBoundaries( ReosMesh *mesh, QVector<ReosBounda
     double x = vert.x();
     double y = vert.y();
     double xy = x + y;
-    if ( xy < xpy )
+    if ( xy < xpy || ( std::abs( xy - xpy ) <= 1e-4 ) )
     {
-      xpy = xy;
-      startSegmentIndex = i;
+      if ( ( std::abs( xy - xpy ) > 1e-4 ) || ( y <= yfor_xpy ) )
+      {
+        xpy = xy;
+        yfor_xpy = y;
+        startSegmentIndex = i;
+      }
     }
 
     if ( y < yMin || ( y == yMin && x < assocXMin ) )
@@ -163,13 +150,60 @@ ReosTelemacBoundaries::ReosTelemacBoundaries( ReosMesh *mesh, QVector<ReosBounda
     mTelemacBoundaryVertex.first().vertIndex = vertexIndex;
   }
 
+  initialize( mesh, verticesToTelemacIndex );
+}
+
+void ReosTelemacBoundaries::initialize( ReosMesh *mesh, const QMap<int, int> &verticesToTelemacIndex )
+{
+  if ( !mesh || mTelemacBoundaryVertex.count() < 3 )
+    return;
+
   QList<int> allVertices;
+  int vertexCount = mesh->vertexCount();
   for ( const TelemacBoundaryLine &bound : std::as_const( mTelemacBoundaryVertex ) )
+  {
+    if ( bound.vertIndex < 1 || bound.vertIndex > vertexCount )
+      return;
     allVertices.append( bound.vertIndex - 1 );
+  }
 
   QList<int> exteriorVerticesIndex;
   QList<QList<int>> holesVerticesIndex;
   resolveExteriorAndHoles( mesh, allVertices, mTelemacBoundaryVertex, exteriorVerticesIndex, holesVerticesIndex );
+
+  // FRONT2 rejects a single wall between liquid nodes and a single liquid node between walls.
+  // Check each closed ring separately, before removing collinear vertices.
+  const auto validRing = [&]( const QList<int> &ring )
+  {
+    int count = ring.count();
+    if ( count < 3 )
+      return false;
+
+    const auto isWall = [&]( int i )
+    {
+      return mTelemacBoundaryVertex.at( verticesToTelemacIndex.value( ring.at( i ) ) ).LIHBOR == 2;
+    };
+    bool previous = isWall( count - 1 );
+    bool current = isWall( 0 );
+    for ( int i = 0; i < count; ++i )
+    {
+      bool next = isWall( ( i + 1 ) % count );
+      if ( previous == next && current != previous )
+      {
+        mIsolatedVertexRow = verticesToTelemacIndex.value( ring.at( i ) ) + 1;
+        return false;
+      }
+      previous = current;
+      current = next;
+    }
+    return true;
+  };
+
+  if ( !validRing( exteriorVerticesIndex ) )
+    return;
+  for ( const QList<int> &hole : std::as_const( holesVerticesIndex ) )
+    if ( !validRing( hole ) )
+      return;
 
   populateEnvelopFromTelemacBoundaryVertex( mesh,
                                             mTelemacBoundaryVertex,
@@ -216,12 +250,7 @@ QList<ReosHydraulicStructureBoundaryCondition::Type> ReosTelemacBoundaries::boun
 
 QList<QList<int> > ReosTelemacBoundaries::liquidDomainSegmentIndex() const
 {
-  QList<QList<int>> ret;
-  for ( const QSet<int> &set : mLiquidDomainSegmentIndex )
-    ret.append( set.values() );
-
-  std::sort( ret.begin(), ret.end() );
-  return ret;
+  return mLiquidDomainSegmentIndex;
 }
 
 QVector<QVector<int> > ReosTelemacBoundaries::boundarySegmentVertices() const
@@ -275,36 +304,42 @@ static void buildVerticesRing(
   const QMap<int, int> &verticesToTelemacIndex,
   QVector<QVector<int>> &boundarySegmentVertices,
   QList<ReosHydraulicStructureBoundaryCondition::Type> &boundaryConditionTypes,
-  QList<QSet<int> > &liquidDomainSegmentIndex,
+  QList<QList<int> > &liquidDomainSegmentIndex,
   QPolygonF &ring )
 {
+  if ( telemacVertices.count() < 3 || ringVertices.count() < 3 )
+  {
+    ring.clear();
+    return;
+  }
+
   constexpr double epsilon = 1e-5;
   QVector<QPointF> simplified;
   int ringVertexCount = ringVertices.count();
-  int onLiquidBound = false;
 
   boundarySegmentVertices.clear();
   boundarySegmentVertices.append( QVector<int>() );
 
+  const ReosTelemacBoundaries::TelemacBoundaryLine &firstBound = telemacVertices.at( verticesToTelemacIndex.value( ringVertices.at( 0 ) ) );
+  bool firstSegmentLiquid = false;
+  bool lastSegmentLiquid = false;
+
   for ( int i = 0; i < ringVertexCount; ++i )
   {
-    int ringVert = ringVertices.at( i );
-    const ReosTelemacBoundaries::TelemacBoundaryLine &bound1 = telemacVertices.at( verticesToTelemacIndex.value( ringVertices.at( i ) ) );
-    const ReosTelemacBoundaries::TelemacBoundaryLine &bound2 = telemacVertices.at( verticesToTelemacIndex.value( ringVertices.at( ( i + 1 ) % ringVertexCount ) ) );
-    const ReosTelemacBoundaries::TelemacBoundaryLine &bound3 = telemacVertices.at( verticesToTelemacIndex.value( ringVertices.at( ( i + 2 ) % ringVertexCount ) ) );
-
-    boundarySegmentVertices.last().append( bound1.vertIndex - 1 );
+    const ReosTelemacBoundaries::TelemacBoundaryLine &bound1 = telemacVertices.at( verticesToTelemacIndex.value( ringVertices.at( ( i - 1 + ringVertexCount ) % ringVertexCount ) ) );
+    const ReosTelemacBoundaries::TelemacBoundaryLine &bound2 = telemacVertices.at( verticesToTelemacIndex.value( ringVertices.at( i ) ) );
+    const ReosTelemacBoundaries::TelemacBoundaryLine &bound3 = telemacVertices.at( verticesToTelemacIndex.value( ringVertices.at( ( i + 1 ) % ringVertexCount ) ) );
 
     const QPointF &p1 = mesh->vertexPosition( bound1.vertIndex - 1 );
     const QPointF &p2 = mesh->vertexPosition( bound2.vertIndex - 1 );
     const QPointF &p3 = mesh->vertexPosition( bound3.vertIndex - 1 );
 
-    const double v1x = p2.x() - p1.x();
-    const double v1y = p2.y() - p1.y();
-    const double v2x = p3.x() - p2.x();
-    const double v2y = p3.y() - p2.y();
-    const double len1Squared = v1x * v1x + v1y * v1y;
-    const double len2Squared = v2x * v2x + v2y * v2y;
+    double v1x = p2.x() - p1.x();
+    double v1y = p2.y() - p1.y();
+    double v2x = p3.x() - p2.x();
+    double v2y = p3.y() - p2.y();
+    double len1Squared = v1x * v1x + v1y * v1y;
+    double len2Squared = v2x * v2x + v2y * v2y;
     bool collinear = false;
     // Handle duplicated consecutive points.
     if ( qFuzzyIsNull( len1Squared ) || qFuzzyIsNull( len2Squared ) )
@@ -313,43 +348,64 @@ static void buildVerticesRing(
     }
     else
     {
-      const double cross = v1x * v2y - v1y * v2x;
-      const double crossSquared = cross * cross;
-      const double toleranceSquared = epsilon * epsilon * len1Squared * len2Squared;
+      double cross = v1x * v2y - v1y * v2x;
+      double crossSquared = cross * cross;
+      double toleranceSquared = epsilon * epsilon * len1Squared * len2Squared;
       collinear = crossSquared <= toleranceSquared;
     }
 
-    bool startLiquid = !( bound2.isSolidBoundary() || bound2.isSameBoundary( bound1 ) );
-    bool endLiquid = !( bound2.isSolidBoundary() || bound2.isSameBoundary( bound3 ) );
+    bool incomingLiquid = !bound1.isSolidBoundary() && bound2.isSameBoundary( bound1 );
+    bool outgoingLiquid = !bound2.isSolidBoundary() && bound2.isSameBoundary( bound3 );
 
-    if ( startLiquid )
-    {
-      onLiquidBound = true;
-      boundaryConditionTypes.append( bound2.boundaryConditionType() );
-      liquidDomainSegmentIndex.append( QSet<int>() );
-    }
+    bool startLiquid = !incomingLiquid && outgoingLiquid;
+    bool endLiquid = incomingLiquid && !outgoingLiquid;
+
+    if ( i == 0 )
+      firstSegmentLiquid = outgoingLiquid;
+
+    lastSegmentLiquid = outgoingLiquid;
 
     if ( !collinear || startLiquid || endLiquid )
     {
-      // p2 is not collinear, therefore keep it.
+      // p2 is not collinear or it is a start or a end of a liquid boundary, therefore keep it.
       simplified.append( p2 );
       boundarySegmentVertices.append( QVector<int>() );
 
-      if ( onLiquidBound && !startLiquid )
-        liquidDomainSegmentIndex[boundaryConditionTypes.count() - 1].insert( simplified.count() - 1 );
+      int segmentIndex = simplified.count() - 1;
+
+      if ( outgoingLiquid )
+      {
+        if ( startLiquid || liquidDomainSegmentIndex.isEmpty() )
+        {
+          boundaryConditionTypes.append( bound2.boundaryConditionType() );
+          liquidDomainSegmentIndex.append( QList<int>() );
+        }
+
+        liquidDomainSegmentIndex.last().append( segmentIndex );
+      }
     }
 
-    if ( endLiquid )
-      onLiquidBound = false;
+    boundarySegmentVertices.last().append( bound2.vertIndex - 1 );
   }
 
-  if ( boundarySegmentVertices.last().isEmpty() )
-    boundarySegmentVertices.removeLast();
+  if ( firstSegmentLiquid && lastSegmentLiquid && liquidDomainSegmentIndex.count() > 1 )
+  {
+    liquidDomainSegmentIndex.first() = liquidDomainSegmentIndex.last() + liquidDomainSegmentIndex.first();
+
+    boundaryConditionTypes.removeLast();
+    liquidDomainSegmentIndex.removeLast();
+  }
+
+
+  //search for empty segment and remove them
+  QList<int> emptySegmentIndex;
+  for ( int i = 0; i < boundarySegmentVertices.count(); ++i )
+    if ( boundarySegmentVertices.at( i ).isEmpty() )
+      emptySegmentIndex.append( i );
+  for ( int i = emptySegmentIndex.count() - 1; i >= 0; --i )
+    boundarySegmentVertices.removeAt( emptySegmentIndex.at( i ) );
 
   ring = simplified;
-  // we the algorithm, the resulting polygon got it first vertex at the end
-  ring.prepend( ring.last() );
-  ring.pop_back();
 
   Q_ASSERT( liquidDomainSegmentIndex.count() == boundaryConditionTypes.count() );
   Q_ASSERT( boundarySegmentVertices.count() == ring.count() );
@@ -364,7 +420,7 @@ void ReosTelemacBoundaries::populateEnvelopFromTelemacBoundaryVertex(
   QVector<QVector<int>> &boundarySegmentVertices,
   QVector<QVector<QVector<int> > > &holesSegmentVertices,
   QList<ReosHydraulicStructureBoundaryCondition::Type> &boundaryConditionTypes,
-  QList<QSet<int> > &liquidDomainSegmentIndex,
+  QList<QList<int> > &liquidDomainSegmentIndex,
   QPolygonF &envelop,
   QList<QPolygonF> &holesEvelops )
 {
@@ -384,7 +440,7 @@ void ReosTelemacBoundaries::populateEnvelopFromTelemacBoundaryVertex(
   {
     QVector<QVector<int>> holeBoundarySegmentVertices;
     QList<ReosHydraulicStructureBoundaryCondition::Type> holeBoundaryConditionTypes;
-    QList<QSet<int>> holeLiquidDomainSegmentIndex;
+    QList<QList<int>> holeLiquidDomainSegmentIndex;
     QPolygonF holeEnvelop;
 
     buildVerticesRing( mesh, telemacVertices, holeVertices, verticesToTelemacIndex, holeBoundarySegmentVertices, holeBoundaryConditionTypes, holeLiquidDomainSegmentIndex, holeEnvelop );
@@ -579,6 +635,9 @@ void ReosTelemacBoundaries::resolveExteriorAndHoles(
 
 bool ReosTelemacBoundaries::saveToFile( const QString &boudaryFilePath ) const
 {
+  if ( !isValid() )
+    return false;
+
   QFile file( boudaryFilePath );
 
   if ( !file.open( QIODevice::WriteOnly ) )
