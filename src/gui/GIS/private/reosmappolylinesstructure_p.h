@@ -62,6 +62,7 @@ class ReosMapStructureExteriorItem : public QGraphicsItem
     QPolygonF mPolyInLocalView;
     QList<bool> mIsCondition;
     QList<bool> mIsSelected;
+    QList<bool> mIsInView;
     QRectF mBBox;
     double mWidth = 5;
 };

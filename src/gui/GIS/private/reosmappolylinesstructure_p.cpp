@@ -90,35 +90,46 @@ void ReosMapStructureExteriorItem::updatePosition(
   mPolyInLocalView.clear();
   mIsCondition.clear();
   mIsSelected.clear();
+  mIsInView.clear();
+  const QgsGeometry extentGeom = QgsGeometry::fromRect( extent );
   const QPolygonF boundaryPolygon = structure->boundary( destinationCrs );
 
   //mIsCondition.reserve( boundaryPolygon.count() );
   QPointF prevPt = boundaryPolygon.last();
-  bool prevPtInView = extent.contains( prevPt );
-  prevPt = parent->toCanvasCoordinates( prevPt );
-  bool currentInView = false;
+  const QgsGeometry segPrev = QgsGeometry::fromPolylineXY( { QgsPointXY( prevPt ), QgsPointXY( boundaryPolygon.first() ) } );
+  QPointF prevPtinView = parent->toCanvasCoordinates( prevPt );
+  bool prevInView = segPrev.intersects( extent );
   qsizetype count = boundaryPolygon.count();
+  double distLimit = mWidth * mWidth;
   for ( int i = 0; i < boundaryPolygon.count(); ++i )
   {
+    const QPointF &pt = boundaryPolygon.at( i );
     const QPointF &nextPt = boundaryPolygon.at( ( i + 1 ) % count );
-    bool nextInView = extent.contains( nextPt );
-    if ( nextInView || prevPtInView || currentInView )
+    const QgsGeometry seg = QgsGeometry::fromPolylineXY( { QgsPointXY( pt ), QgsPointXY( nextPt ) } );
+    bool segInView = seg.intersects( extent );
+    if ( segInView || prevInView )
     {
-      const QPointF &pt = boundaryPolygon.at( i );
       const QPointF &ptInView = parent->toCanvasCoordinates( pt );
-      double dist = std::pow( ptInView.x() - prevPt.x(), 2 ) + std::pow( ptInView.y() - prevPt.y(), 2 );
-      if ( dist > mWidth * mWidth )
+      double dist = std::pow( ptInView.x() - prevPtinView.x(), 2 ) + std::pow( ptInView.y() - prevPtinView.y(), 2 );
+      if ( dist > distLimit )
       {
-        const QPointF &ptCanvas = parent->toCanvasCoordinates( pt );
-        mPolyInLocalView.append( ptCanvas );
+        mPolyInLocalView.append( ptInView );
         QString classId = structure->boundaryClassId( i );
         mIsCondition.append( !classId.isEmpty() );
         mIsSelected.append( classId == structure->selectedClass() );
-        prevPt = ptInView;
+        mIsInView.append( segInView );
       }
+      prevPtinView = ptInView;
+      prevInView = segInView;
     }
-    prevPtInView = currentInView;
-    currentInView = nextInView;
+    else
+    {
+      mPolyInLocalView.append( QPointF() );
+      mIsCondition.append( false );
+      mIsSelected.append( false );
+      mIsInView.append( false );
+    }
+    prevPt = pt;
   }
 
   mBBox = mPolyInLocalView.boundingRect().adjusted( -5, -5, 5, 5 );
@@ -138,37 +149,42 @@ void ReosMapStructureExteriorItem::paint( QPainter *painter, const QStyleOptionG
   int polySize = mPolyInLocalView.count();
   for ( int i = 0; i < polySize; ++i )
   {
-    if ( mIsCondition.at( i ) )
+    if ( mIsInView.at( i ) )
     {
-      QLineF line( mPolyInLocalView.at( i ), mPolyInLocalView.at( ( i + 1 ) % polySize ) );
+      if ( mIsCondition.at( i ) )
+      {
+        QLineF line( mPolyInLocalView.at( i ), mPolyInLocalView.at( ( i + 1 ) % polySize ) );
 
-      pen.setColor( ReosStyleRegistery::instance()->blueReos() );
-      pen.setWidthF( mWidth );
-      painter->setPen( pen );
-      painter->drawLine( line );
+        pen.setColor( ReosStyleRegistery::instance()->blueReos() );
+        pen.setWidthF( mWidth );
+        painter->setPen( pen );
+        painter->drawLine( line );
 
-      pen.setWidthF( mWidth / 5 * 3 );
-      if ( mIsSelected.at( i ) )
-        pen.setColor( Qt::red );
+        pen.setWidthF( mWidth / 5 * 3 );
+        if ( mIsSelected.at( i ) )
+          pen.setColor( Qt::red );
+        else
+          pen.setColor( Qt::gray );
+        painter->setPen( pen );
+
+        painter->drawLine( line );
+        QBrush brush;
+        if ( mIsSelected.at( i ) )
+          brush.setColor( Qt::red );
+        else
+          brush.setColor( Qt::gray );
+
+        brush.setStyle( Qt::SolidPattern );
+        pen.setColor( ReosStyleRegistery::instance()->blueReos() );
+        pen.setWidth( mWidth / 5 * 3 );
+        painter->setBrush( brush );
+        painter->setPen( pen );
+
+        painter->drawEllipse( line.p1(), mWidth / 5 * 4, mWidth / 5 * 4 );
+        painter->drawEllipse( line.p2(), mWidth / 5 * 4, mWidth / 5 * 4 );
+      }
       else
-        pen.setColor( Qt::gray );
-      painter->setPen( pen );
-
-      painter->drawLine( line );
-      QBrush brush;
-      if ( mIsSelected.at( i ) )
-        brush.setColor( Qt::red );
-      else
-        brush.setColor( Qt::gray );
-
-      brush.setStyle( Qt::SolidPattern );
-      pen.setColor( ReosStyleRegistery::instance()->blueReos() );
-      pen.setWidth( mWidth / 5 * 3 );
-      painter->setBrush( brush );
-      painter->setPen( pen );
-
-      painter->drawEllipse( line.p1(), mWidth / 5 * 4, mWidth / 5 * 4 );
-      painter->drawEllipse( line.p2(), mWidth / 5 * 4, mWidth / 5 * 4 );
+        continue;
     }
     else
       continue;
