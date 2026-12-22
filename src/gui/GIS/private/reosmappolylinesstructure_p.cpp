@@ -96,9 +96,8 @@ void ReosMapStructureExteriorItem::updatePosition(
 
   //mIsCondition.reserve( boundaryPolygon.count() );
   QPointF prevPt = boundaryPolygon.last();
-  const QgsGeometry segPrev = QgsGeometry::fromPolylineXY( { QgsPointXY( prevPt ), QgsPointXY( boundaryPolygon.first() ) } );
   QPointF prevPtinView = parent->toCanvasCoordinates( prevPt );
-  bool prevInView = segPrev.intersects( extent );
+  bool prevInView = QgsGeometry::fromPolylineXY( { QgsPointXY( prevPt ), QgsPointXY( boundaryPolygon.first() ) } ).intersects( extent );
   qsizetype count = boundaryPolygon.count();
   double distLimit = mWidth * mWidth;
   for ( int i = 0; i < boundaryPolygon.count(); ++i )
@@ -215,9 +214,10 @@ void ReosMapStructureLinesItem::updatePosition( const ReosPolylinesStructure *st
 
   for ( const QLineF &line : mRawLines )
   {
-    if ( destExtent.contains( line.p1() ) || destExtent.contains( line.p2() ) )
+    const QgsGeometry lineGeom = QgsGeometry::fromPolylineXY( { QgsPointXY( line.p1() ), QgsPointXY( line.p2() ) } );
+    if ( lineGeom.intersects( destExtent ) )
     {
-      QLineF lineInView( parent->toCanvasCoordinates( line.p1() ), parent->toCanvasCoordinates( line.p2() ) );
+      const QLineF lineInView( parent->toCanvasCoordinates( line.p1() ), parent->toCanvasCoordinates( line.p2() ) );
       mLinesInLocalView.append( lineInView );
       extent.include( mLinesInLocalView.last().p1() );
       extent.include( mLinesInLocalView.last().p2() );

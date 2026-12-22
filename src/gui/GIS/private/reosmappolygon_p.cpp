@@ -698,7 +698,12 @@ void ReosMapStructureEnvelop_p::removeVertex( int index )
 QPolygonF ReosMapStructureEnvelop_p::geometry() const
 {
   if ( mStructure )
-    return mStructure->boundary( crs() );
+  {
+    QPolygonF ret = mStructure->boundary( crs() );
+    if ( ret.size() > 0 )
+      ret.append( ret.first() );
+    return ret;
+  }
 
   return QPolygonF();
 }
