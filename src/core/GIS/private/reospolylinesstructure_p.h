@@ -1,4 +1,4 @@
-﻿/***************************************************************************
+/***************************************************************************
   reospolylinesstructure_p.h - ReosPolylinesStructure_p
 
  ---------------------
@@ -40,6 +40,8 @@ class ReosStructureVertexHandler_p : public ReosGeometryStructureVertex
     ReosStructureVertexHandler_p( QgsVectorLayer *source, QgsFeatureId fid, int pos );
 
     QPointF position( const QgsCoordinateTransform &transform = QgsCoordinateTransform() );
+
+    void invalidateCachedPosition() { mCachedPosition.reset(); }
 
     SegmentId firstLinkedLine( int posInLine ) const;
 

@@ -59,6 +59,17 @@ void ReosPolylineStructureVectorLayer::init()
   } );
   connect( mVectorLayer->undoStack(), &QUndoStack::indexChanged, this, &ReosDataObject::dataChanged );
   connect( mVectorLayer.get(), &QgsVectorLayer::geometryChanged, this, &ReosPolylinesStructure::geometryChanged );
+  connect( mVectorLayer.get(), &QgsVectorLayer::geometryChanged, this, [this]( QgsFeatureId fid, const QgsGeometry & ) {
+    auto it = mSegments.constFind( fid );
+
+    if ( it != mSegments.constEnd() )
+    {
+      it.value().at( 0 )->invalidateCachedPosition();
+      it.value().at( 1 )->invalidateCachedPosition();
+    }
+
+    emit geometryChanged();
+  } );
 
   mVerticesBoundaryRequest.setMaxCost( 2000 );
 }
@@ -101,7 +112,7 @@ VertexP ReosPolylineStructureVectorLayer::boundaryVertex( VertexP vert ) const
 
 ReosPolylineStructureVectorLayer::~ReosPolylineStructureVectorLayer()
 {
-  disconnect( mVectorLayer->undoStack(), &QUndoStack::indexChanged, this, &ReosDataObject::dataChanged );
+  disconnect( mVectorLayer->undoStack(), nullptr, this, nullptr );
 }
 
 VertexS ReosPolylineStructureVectorLayer::purposeVertex( const QgsPointXY &point, double toleranceInLayerSystem )
@@ -779,15 +790,12 @@ void ReosPolylineStructureVectorLayer::moveVertex( ReosGeometryStructureVertex *
   QgsPointXY newLayerPosition = toLayerCoordinates( newPosition );
 
   VertexP vert = static_cast<ReosStructureVertexHandler_p *>( vertex );
-
   mVectorLayer->beginEditCommand( tr( "Move structure vertex" ) );
   VertexS newPos = purposeVertex( newLayerPosition, mTolerance );
-  vert->move( newLayerPosition );
+  VertexS vertexToKeep;
+  VertexS vertexToRemove;
   if ( newPos )
   {
-    VertexS vertexToKeep;
-    VertexS vertexToRemove;
-
     if ( boundaryVertex( vert ) )
     {
       vertexToKeep = sharedVertex( vert );
@@ -798,8 +806,15 @@ void ReosPolylineStructureVectorLayer::moveVertex( ReosGeometryStructureVertex *
       vertexToKeep = newPos;
       vertexToRemove = sharedVertex( vert );
     }
-    mVectorLayer->undoStack()->push( new ReosPolylineStructureVectorLayerUndoCommandMergeVertex( vertexToRemove, vertexToKeep, this ) );
   }
+  else
+  {
+    vertexToKeep = sharedVertex( vert );
+  }
+  vert->move( newLayerPosition );
+  if ( newPos )
+    mVectorLayer->undoStack()->push( new ReosPolylineStructureVectorLayerUndoCommandMergeVertex( vertexToRemove, vertexToKeep, this ) );
+
   mVectorLayer->endEditCommand();
 }
 
@@ -1365,7 +1380,6 @@ QList<VertexP> ReosPolylineStructureVectorLayer::boundaryFromClassId( const QStr
     }
   }
 
-
   if ( index == -1 )
   {
     if ( mBoundariesVertex.isEmpty() )
@@ -1387,6 +1401,7 @@ QList<VertexP> ReosPolylineStructureVectorLayer::boundaryFromClassId( const QStr
     {
       found = true;
       inClass = true;
+      vertices.append( vert );
     }
 
     if ( !inClass && found )
