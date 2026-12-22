@@ -21,7 +21,7 @@
 #include <QMessageBox>
 
 #include "reosmeshgeneratorgui.h"
-#include "reosmaptooleditgeometrystructure.h"
+#include "reosmaptooleditpolylinestructure.h"
 #include "reoshydraulicstructure2d.h"
 #include "reosstyleregistery.h"
 #include "reosgmshresolutioncontrollerwidget.h"
@@ -52,7 +52,6 @@ ReosEditHydraulicStructure2DWidget::ReosEditHydraulicStructure2DWidget( ReosHydr
   backButton->setIcon( QIcon( QStringLiteral( ":/images/back.svg" ) ) );
   backButton->setToolTip( tr( "Back to Previous Page" ) );
   propertiesToolBar->addWidget( backButton );
-  propertiesToolBar->addActions( context.actions() );
   propertiesToolBar->setIconSize( ReosStyleRegistery::instance()->toolBarIconSize( this ) );
   backButton->setIconSize( ReosStyleRegistery::instance()->toolBarIconSize( this ) );
 
@@ -94,6 +93,17 @@ ReosEditHydraulicStructure2DWidget::ReosEditHydraulicStructure2DWidget( ReosHydr
     ReosRoughnessWidget *roughnessWidget = new ReosRoughnessWidget( structure2D, ReosGuiContext( context, this ) );
     ui->pageRoughness->layout()->addWidget( roughnessWidget );
     roughnessWidget->setEnabled( mStructure2D->hasCapability( ReosHydraulicStructure2D::GeometryEditable ) );
+
+    if ( structure2D->hasCapability( ReosHydraulicStructure2D::DefinedExternally ) )
+    {
+      mActionSaveStructure = new QAction( QIcon( QStringLiteral( ":/images/save.svg" ) ), tr( "Save Structure" ), propertiesToolBar );
+      //first add a spacer between current widgets and the save action
+      QWidget *spacer = new QWidget( propertiesToolBar );
+      spacer->setSizePolicy( QSizePolicy::Expanding, QSizePolicy::Preferred );
+      propertiesToolBar->addWidget( spacer );
+      propertiesToolBar->addAction( mActionSaveStructure );
+      connect( mActionSaveStructure, &QAction::triggered, this, &ReosEditHydraulicStructure2DWidget::onSaveStructure );
+    }
   }
   else
   {
@@ -201,6 +211,17 @@ void ReosEditHydraulicStructure2DWidget::generateMesh()
   ReosProcessControler *controler = new ReosProcessControler( generatorProcess.get(), this );
   controler->exec();
   controler->deleteLater();
+}
+
+void ReosEditHydraulicStructure2DWidget::onSaveStructure()
+{
+  if ( QMessageBox::warning( this, tr( "Saving hydraulic structure" ), tr( "This action will overwrite existing file of this hydraulic structure." ), QMessageBox::StandardButton::Abort | QMessageBox::StandardButton::Ok ) == QMessageBox::StandardButton::Abort )
+    return;
+
+  if ( mStructure2D->saveStructure() )
+    QMessageBox::information( this, tr( "Saving hydraulic structure" ), tr( "Structure saved successfully" ) );
+  else
+    QMessageBox::critical( this, tr( "Saving hydraulic structure" ), tr( "Structure could not be saved" ) );
 }
 
 void ReosEditHydraulicStructure2DWidget::showEvent( QShowEvent *e )

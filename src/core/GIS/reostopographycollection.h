@@ -23,9 +23,59 @@
 
 #include "reoscore.h"
 #include "reosdataobject.h"
+#include "reos.h"
 
 class ReosGisEngine;
 class ReosParameterBoolean;
+class ReosDigitalElevationModel;
+
+class ReosTopographyDescription
+{
+  public:
+    ReosTopographyDescription();
+    virtual ~ReosTopographyDescription();
+
+    virtual QString name( ReosGisEngine *gisEngine ) const = 0;
+    virtual Reos::TopographyType type() const = 0;
+    virtual ReosDigitalElevationModel *createDem( ReosGisEngine *gisEngine ) const = 0;
+    virtual QString id() const = 0;
+    virtual ReosEncodedElement encode() const = 0;
+
+    static std::unique_ptr<ReosTopographyDescription> decode( const ReosEncodedElement &element );
+};
+
+class ReosTopographyDescriptionRaster : public ReosTopographyDescription
+{
+  public:
+    ReosTopographyDescriptionRaster( const QString &layerId );
+    ReosTopographyDescriptionRaster( const ReosEncodedElement &element );
+
+    QString name( ReosGisEngine *gisEngine ) const override;
+    Reos::TopographyType type() const override;
+    ReosDigitalElevationModel *createDem( ReosGisEngine *gisEngine ) const override;
+    QString id() const override { return mLayerId; }
+    ReosEncodedElement encode() const override;
+
+  private:
+    QString mLayerId;
+};
+
+class ReosTopographyDescriptionMesh : public ReosTopographyDescription
+{
+  public:
+    ReosTopographyDescriptionMesh( const QString &layerId, const QString &zDatasetName );
+    ReosTopographyDescriptionMesh( const ReosEncodedElement &element );
+
+    QString name( ReosGisEngine *gisEngine ) const override;
+    Reos::TopographyType type() const override;
+    ReosDigitalElevationModel *createDem( ReosGisEngine *gisEngine ) const override;
+    QString id() const override;
+    ReosEncodedElement encode() const override;
+
+  private:
+    QString mLayerId;
+    QString mDatasetName;
+};
 
 class REOSCORE_EXPORT ReosTopographyCollection : public ReosDataObject
 {
@@ -40,6 +90,7 @@ class REOSCORE_EXPORT ReosTopographyCollection : public ReosDataObject
     QString topographyId( int index ) const;
 
     void insertTopography( int index, const QString &topographyId );
+    void insertMeshTopography( int index, const QString &topographyId, const QString &zDatasetName );
     void removeTopography( int index );
     void removeTopography( const QString &topographyId );
     void moveTopoGraphyTo( const QString &topographyId, int destIndex );
@@ -54,12 +105,16 @@ class REOSCORE_EXPORT ReosTopographyCollection : public ReosDataObject
 
     ReosGisEngine *gisEngine() const;
 
+    virtual void prepare( const QString &crs ) const = 0;
+    virtual double elevationAt( const QPointF &point ) const = 0;
+    virtual void clean() const = 0;
+
   protected:
     explicit ReosTopographyCollection( ReosGisEngine *gisEngine, QObject *parent = nullptr );
     explicit ReosTopographyCollection( const ReosEncodedElement &element, ReosGisEngine *gisEngine, QObject *parent = nullptr );
 
     ReosGisEngine *mGisEngine = nullptr;
-    QStringList mTopographyIds;
+    std::vector<std::unique_ptr<ReosTopographyDescription>> mTopographyDescriptions;
     ReosParameterBoolean *mAutoApply;
 };
 

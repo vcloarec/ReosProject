@@ -37,13 +37,13 @@ class ReosWatershedDelineatingProcess : public ReosProcess
     Q_OBJECT
   public:
     ReosWatershedDelineatingProcess(
-      ReosDigitalElevationModel *dem, const ReosMapExtent &mapExtent, const QPolygonF &downtreamLine, const QString &downstreamLineCrs, const QList<QPolygonF> &burningLines, bool calculateAverageElevation = false
+      ReosDigitalElevationModelRaster *dem, const ReosMapExtent &mapExtent, const QPolygonF &downtreamLine, const QString &downstreamLineCrs, const QList<QPolygonF> &burningLines, bool calculateAverageElevation = false
     );
 
     ReosWatershedDelineatingProcess( ReosWatershed *downstreamWatershed, const QPolygonF &downstreamLine, const QString &downstreamLineCrs, const QString &layerId, bool calculateAverageElevation = false );
 
     ReosWatershedDelineatingProcess(
-      ReosDigitalElevationModel *dem,
+      ReosDigitalElevationModelRaster *dem,
       const ReosRasterWatershed::Directions &directions,
       const ReosRasterExtent &directionsExtent,
       const QPolygonF &downstreamLine,
@@ -55,6 +55,7 @@ class ReosWatershedDelineatingProcess : public ReosProcess
 
     QPolygonF watershedPolygon() const;
     QPolygonF streamLine() const;
+    QString crs() const;
 
     ReosRasterWatershed::Directions directions() const;
     ReosRasterWatershed::Watershed rasterizedWatershed() const;
@@ -66,12 +67,15 @@ class ReosWatershedDelineatingProcess : public ReosProcess
 
     double averageElevation() const;
     QVector<int> distanceArea() const;
+    QList<int> areaToElevationCount() const;
+    QList<float> areaToElevationMean() const;
+    QList<float> areaToElevationStd() const;
 
     bool calculateAverageElevation() const;
 
   private:
     ReosMapExtent mExtent;
-    std::unique_ptr<ReosDigitalElevationModel> mEntryDem;
+    std::unique_ptr<ReosDigitalElevationModelRaster> mEntryDem;
     const QPolygonF mDownstreamLine;
     const QList<QPolygonF> mBurningLines;
     QString mOutputCrs;
@@ -80,6 +84,9 @@ class ReosWatershedDelineatingProcess : public ReosProcess
     ReosRasterWatershed::Watershed mRasterizedWatershed;
     ReosRasterWatershed::DistanceClasses mDistanceClasses;
     QVector<int> mDistanceToArea;
+    QList<int> mAreaToElevationCount;
+    QList<float> mAreaToElevationMean;
+    QList<float> mAreaToElevationStd;
     QPolygonF mOutputWatershed;
     QPolygonF mOutputStreamline;
     ReosRasterExtent mPredefinedRasterExtent;
@@ -91,6 +98,7 @@ class ReosWatershedDelineatingProcess : public ReosProcess
 #endif //No SIP_RUN
 
 
+//! Coordinates watershed delineation workflows.
 class REOSCORE_EXPORT ReosWatershedDelineating : public ReosModule
 {
     Q_OBJECT
@@ -153,10 +161,13 @@ class REOSCORE_EXPORT ReosWatershedDelineating : public ReosModule
 
     // ------ Results
     //! Returns the last wateshed polygon delineated
-    QPolygonF lastWatershedDelineated() const;
+    QPolygonF lastWatershedDelineated( const QString &destinationCrs ) const;
 
     //! Returns the last downstream line polyline delineated
-    QPolygonF lastStreamLine() const;
+    QPolygonF lastStreamLine( const QString &destinationCrs ) const;
+
+    //! Returns the CRS of the delineating results
+    QString resultCrs() const;
 
     // -------- validating and watershed producing
 
@@ -187,6 +198,9 @@ class REOSCORE_EXPORT ReosWatershedDelineating : public ReosModule
         QPolygonF streamLine;
         double averageElevation;
         QVector<int> distanceArea;
+        QList<int> areaToElevationCount;
+        QList<float> areaToElevationMean;
+        QList<float> areaToElevationStd;
     };
 
     static DelineateResult delineateWatershed(

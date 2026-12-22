@@ -14,6 +14,7 @@
  *                                                                         *
  ***************************************************************************/
 #include "reosmappolylinesstructure_p.h"
+#include <qgsmapcanvas.h>
 
 #include "reospolylinesstructure.h"
 #include "reosmapextent.h"
@@ -44,12 +45,14 @@ void ReosMapPolylinesStructure_p::updatePosition()
 {
   prepareGeometryChange();
   mOriginInView = toCanvasCoordinates( mapPos() );
+  QgsRectangle extent = mMapCanvas->extent();
   const QString &destCrs = crs();
 
+
   if ( mExterior )
-    mExterior->updatePosition( mStructure, this, destCrs );
+    mExterior->updatePosition( mStructure, this, destCrs, extent );
   if ( mLines )
-    mLines->updatePosition( mStructure, this, destCrs );
+    mLines->updatePosition( mStructure, this, destCrs, extent );
   if ( mHolePoints )
     mHolePoints->updatePosition( mStructure, this, destCrs );
 }
@@ -77,24 +80,55 @@ ReosMapStructureExteriorItem::ReosMapStructureExteriorItem( ReosMapPolylinesStru
   setZValue( 10 );
 }
 
-void ReosMapStructureExteriorItem::updatePosition( const ReosPolylinesStructure *structure, ReosMapPolylinesStructure_p *parent, const QString &destinationCrs )
+void ReosMapStructureExteriorItem::updatePosition(
+  const ReosPolylinesStructure *structure,
+  ReosMapPolylinesStructure_p *parent,
+  const QString &destinationCrs,
+  const QgsRectangle &extent )
 {
   prepareGeometryChange();
   mPolyInLocalView.clear();
   mIsCondition.clear();
   mIsSelected.clear();
+  mIsInView.clear();
+  const QgsGeometry extentGeom = QgsGeometry::fromRect( extent );
   const QPolygonF boundaryPolygon = structure->boundary( destinationCrs );
 
-  mIsCondition.reserve( boundaryPolygon.count() );
+  //mIsCondition.reserve( boundaryPolygon.count() );
+  QPointF prevPt = boundaryPolygon.last();
+  QPointF prevPtinView = parent->toCanvasCoordinates( prevPt );
+  bool prevInView = QgsGeometry::fromPolylineXY( { QgsPointXY( prevPt ), QgsPointXY( boundaryPolygon.first() ) } ).intersects( extent );
+  qsizetype count = boundaryPolygon.count();
+  double distLimit = mWidth * mWidth;
   for ( int i = 0; i < boundaryPolygon.count(); ++i )
   {
     const QPointF &pt = boundaryPolygon.at( i );
-    QPointF ptCanvas = parent->toCanvasCoordinates( pt );
-    QPointF ptLocal = ptCanvas;
-    mPolyInLocalView.append( ptLocal );
-    QString classId = structure->boundaryClassId( i );
-    mIsCondition.append( !classId.isEmpty() );
-    mIsSelected.append( classId == structure->selectedClass() );
+    const QPointF &nextPt = boundaryPolygon.at( ( i + 1 ) % count );
+    const QgsGeometry seg = QgsGeometry::fromPolylineXY( { QgsPointXY( pt ), QgsPointXY( nextPt ) } );
+    bool segInView = seg.intersects( extent );
+    if ( segInView || prevInView )
+    {
+      const QPointF &ptInView = parent->toCanvasCoordinates( pt );
+      double dist = std::pow( ptInView.x() - prevPtinView.x(), 2 ) + std::pow( ptInView.y() - prevPtinView.y(), 2 );
+      if ( dist > distLimit )
+      {
+        mPolyInLocalView.append( ptInView );
+        QString classId = structure->boundaryClassId( i );
+        mIsCondition.append( !classId.isEmpty() );
+        mIsSelected.append( classId == structure->selectedClass() );
+        mIsInView.append( segInView );
+      }
+      prevPtinView = ptInView;
+      prevInView = segInView;
+    }
+    else
+    {
+      mPolyInLocalView.append( QPointF() );
+      mIsCondition.append( false );
+      mIsSelected.append( false );
+      mIsInView.append( false );
+    }
+    prevPt = pt;
   }
 
   mBBox = mPolyInLocalView.boundingRect().adjusted( -5, -5, 5, 5 );
@@ -114,37 +148,42 @@ void ReosMapStructureExteriorItem::paint( QPainter *painter, const QStyleOptionG
   int polySize = mPolyInLocalView.count();
   for ( int i = 0; i < polySize; ++i )
   {
-    if ( mIsCondition.at( i ) )
+    if ( mIsInView.at( i ) )
     {
-      QLineF line( mPolyInLocalView.at( i ), mPolyInLocalView.at( ( i + 1 ) % polySize ) );
+      if ( mIsCondition.at( i ) )
+      {
+        QLineF line( mPolyInLocalView.at( i ), mPolyInLocalView.at( ( i + 1 ) % polySize ) );
 
-      pen.setColor( ReosStyleRegistery::instance()->blueReos() );
-      pen.setWidthF( mWidth );
-      painter->setPen( pen );
-      painter->drawLine( line );
+        pen.setColor( ReosStyleRegistery::instance()->blueReos() );
+        pen.setWidthF( mWidth );
+        painter->setPen( pen );
+        painter->drawLine( line );
 
-      pen.setWidthF( mWidth / 5 * 3 );
-      if ( mIsSelected.at( i ) )
-        pen.setColor( Qt::red );
+        pen.setWidthF( mWidth / 5 * 3 );
+        if ( mIsSelected.at( i ) )
+          pen.setColor( Qt::red );
+        else
+          pen.setColor( Qt::gray );
+        painter->setPen( pen );
+
+        painter->drawLine( line );
+        QBrush brush;
+        if ( mIsSelected.at( i ) )
+          brush.setColor( Qt::red );
+        else
+          brush.setColor( Qt::gray );
+
+        brush.setStyle( Qt::SolidPattern );
+        pen.setColor( ReosStyleRegistery::instance()->blueReos() );
+        pen.setWidth( mWidth / 5 * 3 );
+        painter->setBrush( brush );
+        painter->setPen( pen );
+
+        painter->drawEllipse( line.p1(), mWidth / 5 * 4, mWidth / 5 * 4 );
+        painter->drawEllipse( line.p2(), mWidth / 5 * 4, mWidth / 5 * 4 );
+      }
       else
-        pen.setColor( Qt::gray );
-      painter->setPen( pen );
-
-      painter->drawLine( line );
-      QBrush brush;
-      if ( mIsSelected.at( i ) )
-        brush.setColor( Qt::red );
-      else
-        brush.setColor( Qt::gray );
-
-      brush.setStyle( Qt::SolidPattern );
-      pen.setColor( ReosStyleRegistery::instance()->blueReos() );
-      pen.setWidth( mWidth / 5 * 3 );
-      painter->setBrush( brush );
-      painter->setPen( pen );
-
-      painter->drawEllipse( line.p1(), mWidth / 5 * 4, mWidth / 5 * 4 );
-      painter->drawEllipse( line.p2(), mWidth / 5 * 4, mWidth / 5 * 4 );
+        continue;
     }
     else
       continue;
@@ -165,7 +204,7 @@ ReosMapStructureLinesItem::ReosMapStructureLinesItem( ReosMapPolylinesStructure_
   setZValue( 10 );
 }
 
-void ReosMapStructureLinesItem::updatePosition( const ReosPolylinesStructure *structure, ReosMapPolylinesStructure_p *parent, const QString &destinationCrs )
+void ReosMapStructureLinesItem::updatePosition( const ReosPolylinesStructure *structure, ReosMapPolylinesStructure_p *parent, const QString &destinationCrs, const QgsRectangle &destExtent )
 {
   prepareGeometryChange();
   mLinesInLocalView.clear();
@@ -175,9 +214,14 @@ void ReosMapStructureLinesItem::updatePosition( const ReosPolylinesStructure *st
 
   for ( const QLineF &line : mRawLines )
   {
-    mLinesInLocalView.append( QLineF( parent->toCanvasCoordinates( line.p1() ), parent->toCanvasCoordinates( line.p2() ) ) );
-    extent.include( mLinesInLocalView.last().p1() );
-    extent.include( mLinesInLocalView.last().p2() );
+    const QgsGeometry lineGeom = QgsGeometry::fromPolylineXY( { QgsPointXY( line.p1() ), QgsPointXY( line.p2() ) } );
+    if ( lineGeom.intersects( destExtent ) )
+    {
+      const QLineF lineInView( parent->toCanvasCoordinates( line.p1() ), parent->toCanvasCoordinates( line.p2() ) );
+      mLinesInLocalView.append( lineInView );
+      extent.include( mLinesInLocalView.last().p1() );
+      extent.include( mLinesInLocalView.last().p2() );
+    }
   }
   mBBox = extent.toRectF().adjusted( -5, -5, 5, 5 );
 }
@@ -238,20 +282,20 @@ ReosMapStructureHolePointsItem::ReosMapStructureHolePointsItem( ReosMapPolylines
 void ReosMapStructureHolePointsItem::updatePosition( const ReosPolylinesStructure *structure, ReosMapPolylinesStructure_p *parent, const QString &destinationCrs )
 {
   prepareGeometryChange();
-  const QList<QPointF> points = structure->holePoints( destinationCrs );
+  const QList<ReosHolePoint> points = structure->holePoints( destinationCrs );
   mViewPoints.clear();
-  mPointValidity.clear();
+  mPointValidity.clear();  
   mViewPoints.reserve( points.count() );
   mPointValidity.reserve( points.count() );
   QgsRectangle extent;
   extent.setNull();
 
-  for ( const QPointF &pt : points )
+  for ( const ReosHolePoint &pt : points )
   {
-    const QPointF vp = parent->toCanvasCoordinates( pt );
+    const QPointF vp = parent->toCanvasCoordinates( pt.position );
     mViewPoints.append( vp );
     extent.include( vp );
-    mPointValidity.append( !structure->searchPolygon( ReosSpatialPosition( pt, destinationCrs ), false ).isEmpty() );
+    mPointValidity.append( pt.valid );
   }
   mBBox = extent.toRectF().adjusted( -8, -8, 8, 8 );
 }

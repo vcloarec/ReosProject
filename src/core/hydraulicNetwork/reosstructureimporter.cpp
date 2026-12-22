@@ -33,6 +33,11 @@ ReosStructureImporter *ReosStructureImporterSourceDummy::createImporter() const
   return nullptr;
 }
 
+ReosStructureSourceWritter *ReosStructureImporterSourceDummy::createWritter() const
+{
+  return nullptr;
+}
+
 ReosEncodedElement ReosStructureImporterSourceDummy::encode( const ReosHydraulicNetworkContext & ) const
 {
   return mElement;
@@ -90,3 +95,7 @@ bool ReosStructureImporterDummy::isValid() const
 {
   return false;
 }
+
+ReosStructureSourceWritter::ReosStructureSourceWritter( const ReosHydraulicNetworkContext &context )
+  : mNetWork( context.network() )
+{}

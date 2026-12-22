@@ -18,6 +18,8 @@
 
 #include "reoscore.h"
 
+#include "reos_sip.h"
+
 #include "reoshydraulicnetwork.h"
 #include "reospolylinesstructure.h"
 #include "reoshydraulicsimulation.h"
@@ -37,11 +39,12 @@ class ReosStructureImporter;
 class ReosTimeWindowSettings;
 class QDir;
 
+//! Hydraulic network element representing a two-dimensional hydraulic structure.
 class REOSCORE_EXPORT ReosHydraulicStructure2D : public ReosHydraulicNetworkElement
 {
     Q_OBJECT
   public:
-    enum Structure2DCapability
+    enum Structure2DCapability SIP_ENUM_BASETYPE( IntFlag )
     {
       GeometryEditable = 1 << 0,    //!< If the structure have geometry editable (structure or mesh)
       MultiSimulation = 1 << 1,     //!< If the structure can have multiple simulations
@@ -85,6 +88,9 @@ class REOSCORE_EXPORT ReosHydraulicStructure2D : public ReosHydraulicNetworkElem
 
     //! Returns whether the structure supports the \a capability
     bool hasCapability( Structure2DCapability capability ) const;
+
+    //! Saves the stucture if editable and defined externally
+    bool saveStructure() SIP_SKIP;
 
     //! Returns a pointer to the time windows settings
     ReosTimeWindowSettings *timeWindowSettings() const;
@@ -404,6 +410,8 @@ class REOSCORE_EXPORT ReosHydraulicStructure2D : public ReosHydraulicNetworkElem
 
     int simulationIndexFromId( const QString &simId ) const;
 
+    QVector<ReosBoundaryConditionVertices> linkBoundaryToVertices() const;
+
     friend class ReoHydraulicStructure2DTest;
 };
 
@@ -425,10 +433,10 @@ class REOSCORE_EXPORT ReosRoughnessStructure : public ReosDataObject
 
     ReosEncodedElement encode() const;
     ReosParameterDouble *defaultRoughness() const;
-    ReosPolygonStructure *structure() const;
+    ReosPolygonsClassified *structure() const;
 
   private:
-    std::unique_ptr<ReosPolygonStructure> mStructure;
+    std::unique_ptr<ReosPolygonsClassified> mStructure;
     ReosParameterDouble *mDefaultRoughness = nullptr;
 };
 

@@ -43,7 +43,11 @@ class REOSCORE_EXPORT ReosStructureImporter
     virtual QString crs() const = 0;
     virtual QPolygonF domain() const = 0;
 
-    //! Creates and returnd a mesh
+    virtual QVector<QVector<int>> boundarySegmentVertices() const = 0;
+
+    virtual QVector<QVector<QVector<int>>> holeSegmentVertices() const = 0;
+
+    //! Creates and returns a mesh
     virtual ReosMesh *mesh( const QString &destinationCrs ) const = 0;
 
     //! Creates and returnd a mesh for a specific \a scheme associated to a \a structure
@@ -58,6 +62,21 @@ class REOSCORE_EXPORT ReosStructureImporter
     virtual bool isValid() const = 0;
 
     virtual const ReosStructureImporterSource *source() const = 0;
+
+  protected:
+    ReosHydraulicNetwork *mNetWork = nullptr;
+};
+
+class ReosStructureSourceWritter
+{
+  public:
+    ReosStructureSourceWritter( const ReosHydraulicNetworkContext &context );
+    virtual ~ReosStructureSourceWritter() = default;
+
+    virtual bool writeGeometry( const QVector<QVector<int>> &boundaryVertices,
+                                const QVector<QVector<QVector<int>>> &holesVertices,
+                                const QVector<ReosBoundaryConditionVertices> &boundariesConditionsVertices,
+                                ReosMesh *mesh ) = 0;
 
   protected:
     ReosHydraulicNetwork *mNetWork = nullptr;
@@ -112,6 +131,7 @@ class ReosStructureImporterSourceDummy : public ReosStructureImporterSource
     ReosStructureImporterSource *clone() const override;
     explicit ReosStructureImporterSourceDummy( const ReosEncodedElement &element );
     ReosStructureImporter *createImporter() const override;
+    ReosStructureSourceWritter *createWritter() const override;
     ReosEncodedElement encode( const ReosHydraulicNetworkContext & ) const override;
 
   private:

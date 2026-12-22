@@ -27,6 +27,7 @@ email                : vcloarec at gmail dot com
 #include "reosduration.h"
 
 class ReosDigitalElevationModel;
+class ReosDigitalElevationModelRaster;
 class ReosDigitalElevationModelProvider;
 class QgsRasterLayer;
 class ReosMapExtent;
@@ -63,7 +64,7 @@ class REOSCORE_EXPORT ReosCoordinateSystemTransformer
 #endif // #ifndef SIP_RUN
 
 /**
- * Reos module class that handles GIS layer
+ * Handles GIS layers.
  */
 class REOSCORE_EXPORT ReosGisEngine : public ReosModule
 {
@@ -92,7 +93,7 @@ class REOSCORE_EXPORT ReosGisEngine : public ReosModule
 
     /**
      *  Adds a raster layer, if the loaded vector layer is invalid, do nothing and return false.
-     *  If the rasgter layer as to be registered as a DEM, \a isDem has to point to a bool with true value.
+     *  If the raster layer as to be registered as a DEM, \a isDem has to point to a bool with true value.
      */
     QString addRasterLayer( const QString &uri, const QString &name = QString(), bool *isDEM SIP_PYARGREMOVE = nullptr );
 
@@ -113,7 +114,11 @@ class REOSCORE_EXPORT ReosGisEngine : public ReosModule
     //! Returns whether the layer exists and is valid
     bool hasValidLayer( const QString &layerId ) const;
 
+    //! Returns the extent of the layer with \a layerId. If the layer does not exist or is invalid, returns an invalid extent
     ReosMapExtent layerExtent( const QString &layerId ) const;
+
+    //! Returns the raster extent of the layer with \a layerId. If the layer does not exist or is invalid, returns an invalid raster extent
+    ReosRasterExtent layerRasterExtent( const QString &layerId ) const;
 
     //! Returns the count of layers in the project
     int layersCount() const;
@@ -167,13 +172,16 @@ class REOSCORE_EXPORT ReosGisEngine : public ReosModule
     bool isDigitalElevationModel( const QString &layerId ) const;
 
     //! Returns a pointer to a Digitial Elevation Model from a raster file with  \a uri
-    static ReosDigitalElevationModel *createRasterDigitalElevationModel( const QString &uri ) SIP_TRANSFER;
+    static ReosDigitalElevationModelRaster *createRasterDigitalElevationModel( const QString &uri ) SIP_TRANSFER;
 
     //! Returns a pointer to a Digitial Elevation Model corresponding to the topest layer registered as DEM, caller take ownership
-    ReosDigitalElevationModel *getTopDigitalElevationModel() const SIP_SKIP;
+    ReosDigitalElevationModelRaster *getTopDigitalElevationModel() const SIP_SKIP;
 
-    //! Returns a pointer to a Digitial Elevation Model corresponding to \a layerId, caller take ownership. Returns nullptr if layer is not registered as DEM
-    ReosDigitalElevationModel *getDigitalElevationModel( const QString &layerId ) const SIP_SKIP;
+    //! Returns a pointer to a Raster Digitial Elevation Model corresponding to \a layerId, caller take ownership. Returns nullptr if layer is not registered as DEM
+    ReosDigitalElevationModelRaster *getRasterDigitalElevationModel( const QString &layerId ) const SIP_SKIP;
+
+    //! Returns a pointer to a Mesh Digitial Elevation Model corresponding to \a layerId, caller take ownership. Returns nullptr if layer is not registered as DEM
+    ReosDigitalElevationModel *getMeshDigitalElevationModel( const QString &layerId, const QString zDataset ) const SIP_SKIP;
 
     //! Returns the list of layer Ids that are registered as Digital Elevation Model with associated name
     QMap<QString, QString> digitalElevationModelRasterList() const SIP_SKIP;
@@ -297,6 +305,7 @@ class REOSCORE_EXPORT ReosGisEngine : public ReosModule
     QAbstractItemModel *mAbstractLayerTreeModel;
     ReosDigitalElevationModelProvider *mDemProvider;
     QStringList mAsDEMRegisteredLayer;
+    QString mCurrentCrs;
 
     void defaultstyleRasterLayer( QgsRasterLayer *layer );
 

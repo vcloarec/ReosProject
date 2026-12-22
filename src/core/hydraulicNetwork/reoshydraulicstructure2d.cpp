@@ -15,7 +15,7 @@
  ***************************************************************************/
 #include "reoshydraulicstructure2d.h"
 #include "reosmeshgenerator.h"
-#include "reospolygonstructure.h"
+#include "reospolygonsclassified.h"
 #ifdef WITH_GMSH
 #include "gmsh/reosgmshgenerator.h"
 #endif //WITH_GMSH
@@ -34,6 +34,7 @@
 #include <QProcess>
 #include <QDir>
 #include <QEventLoop>
+#include <QElapsedTimer>
 
 ReosHydraulicStructure2D::ReosHydraulicStructure2D( const QPolygonF &domain, const QString &crs, const ReosHydraulicNetworkContext &context )
   : ReosHydraulicNetworkElement( context.network() )
@@ -200,6 +201,8 @@ ReosHydraulicStructure2D::ReosHydraulicStructure2D( ReosStructureImporter *impor
   , mPolylinesStructures( ReosPolylinesStructure::createPolylineStructure( importer->domain(), importer->crs() ) )
   , mMesh( importer->mesh( context.network()->gisEngine()->crs() ) )
   , mStructureImporterSource( importer->source()->clone() )
+  , mBoundaryVertices( importer->boundarySegmentVertices() )
+  , mHolesVertices( importer->holeSegmentVertices() )
   , mProfilesCollection( new ReosHydraulicStructureProfilesCollection( this ) )
   , mTimeWindowSettings( new ReosTimeWindowSettings( this ) )
 {
@@ -212,7 +215,7 @@ ReosHydraulicStructure2D::ReosHydraulicStructure2D( ReosStructureImporter *impor
   mSimulations.append( importer->createSimulations( this ) );
   mCurrentSimulationIndex = mSimulations.isEmpty() ? -1 : 0;
 
-  mMeshNeedToBeGenerated = hasCapability( ReosHydraulicStructure2D::GeometryEditable );
+  mMeshNeedToBeGenerated = mMesh.get() == nullptr;
 
   updateResults( context.currentSchemeId() );
 
@@ -267,6 +270,23 @@ int ReosHydraulicStructure2D::profileIndex( ReosHydraulicStructureProfile *profi
 bool ReosHydraulicStructure2D::hasCapability( Structure2DCapability capability ) const
 {
   return mCapabilities.testFlag( capability );
+}
+
+bool ReosHydraulicStructure2D::saveStructure()
+{
+  if ( !hasCapability( GeometryEditable ) )
+    return false;
+
+  if ( !hasCapability( DefinedExternally ) )
+    return false;
+
+  if ( mStructureImporterSource )
+  {
+    ReosStructureSourceWritter *writter = mStructureImporterSource->createWritter();
+    return writter->writeGeometry( mBoundaryVertices, mHolesVertices, linkBoundaryToVertices(), mMesh.get() );
+  }
+
+  return false;
 }
 
 ReosStructureImporterSource *ReosHydraulicStructure2D::structureImporterSource() const
@@ -422,7 +442,7 @@ QString ReosHydraulicStructure2D::currentDatasetName() const
 
 void ReosHydraulicStructure2D::encodeData( ReosEncodedElement &element, const ReosHydraulicNetworkContext &context ) const
 {
-  if ( mPolylinesStructures && !hasCapability( DefinedExternally ) )
+  if ( mPolylinesStructures && hasCapability( GeometryEditable ) )
     element.addEncodedData( QStringLiteral( "structure" ), mPolylinesStructures->encode() );
 
   if ( mMeshGenerator )
@@ -1197,29 +1217,8 @@ ReosMeshGeneratorProcess *ReosHydraulicStructure2D::getGenerateMeshProcess()
 ReosSimulationData ReosHydraulicStructure2D::simulationData( const QString &schemeId, ReosModule::Message &message ) const
 {
   ReosSimulationData ret;
-
   ret.holesVertices = mHolesVertices;
-
-  if ( !mBoundaryVertices.isEmpty() )
-  {
-    int boundarySegCount = mPolylinesStructures->boundary().count();
-    Q_ASSERT( mBoundaryVertices.count() == boundarySegCount );
-
-    QVector<ReosSimulationData::BoundaryVertices> vertexToCondition( boundarySegCount );
-
-    for ( int i = 0; i < boundarySegCount; ++i )
-    {
-      ReosSimulationData::BoundaryVertices boundVert;
-      boundVert.verticesIndex = mBoundaryVertices.at( i );
-      QString bcid = mPolylinesStructures->boundaryClassId( i );
-      boundVert.boundaryCondition = boundaryConditionNetWorkElement( bcid );
-
-      vertexToCondition[i] = boundVert;
-    }
-
-    ret.boundaryVertices = vertexToCondition;
-  }
-
+  ret.boundaryVertices = linkBoundaryToVertices();
   ret.meshData = mMesh->meshDataFrame();
 
   if ( mRoughnessStructure )
@@ -1364,9 +1363,6 @@ void ReosHydraulicStructure2D::updateResults( const QString &schemeId )
   if ( mNetwork->calculationContext().schemeId() != schemeId )
     return;
 
-  QElapsedTimer timer;
-  timer.start();
-
   if ( !mSimulationResults.contains( schemeId ) && currentSimulation() && currentSimulation()->hasResult( schemeId ) )
     loadResult( currentSimulation(), schemeId );
 
@@ -1464,6 +1460,73 @@ int ReosHydraulicStructure2D::simulationIndexFromId( const QString &simId ) cons
   }
 
   return -1;
+}
+
+QVector<ReosBoundaryConditionVertices> ReosHydraulicStructure2D::linkBoundaryToVertices() const
+{
+  QVector<ReosBoundaryConditionVertices> ret;
+  if ( !mBoundaryVertices.isEmpty() )
+  {
+    int boundarySegCount = mPolylinesStructures->boundary().count();
+    Q_ASSERT( mBoundaryVertices.count() == boundarySegCount );
+
+    for ( int i = 0; i < boundarySegCount; ++i )
+    {
+      ReosBoundaryConditionVertices boundVert;
+      boundVert.boundaryCondition = boundaryConditionNetWorkElement( mPolylinesStructures->boundaryClassId( i ) );
+      boundVert.verticesIndex = mBoundaryVertices.at( i );
+      ret.append( boundVert );
+    }
+  }
+
+  auto inverter = []( QVector<ReosBoundaryConditionVertices> &inverted ) -> QVector<ReosBoundaryConditionVertices> {
+    for ( qsizetype i = inverted.count() - 1; i >= 0; --i )
+    {
+      ReosBoundaryConditionVertices boundVertToInvert = inverted.at( i );
+      ReosBoundaryConditionVertices invertedBoundVert;
+      invertedBoundVert.boundaryCondition = boundVertToInvert.boundaryCondition;
+      QVector<int> invertedVertices = boundVertToInvert.verticesIndex;
+      std::reverse( invertedVertices.begin(), invertedVertices.end() );
+      invertedBoundVert.verticesIndex = invertedVertices;
+      invertedBoundVert.verticesIndex.insert( 0, inverted.at( ( i + 1 ) % inverted.count() ).verticesIndex.first() );
+      inverted.append( invertedBoundVert );
+    }
+
+    for ( qsizetype i = 0; i < inverted.count(); ++i )
+    {
+      inverted[i].verticesIndex.removeLast();
+    }
+
+    return inverted;
+  };
+
+  const QPolygonF &boundPolygon = mPolylinesStructures->boundary();
+  if ( ReosGeometryUtils::isClockwise( boundPolygon ) )
+  {
+    ret = inverter( ret );
+  }
+
+  for ( const QVector<QVector<int>> &holeVertices : mHolesVertices )
+  {
+    QVector<ReosBoundaryConditionVertices> hole;
+    QPolygonF holePolygon;
+    for ( const QVector<int> &holeVertice : holeVertices )
+    {
+      ReosBoundaryConditionVertices holeVert;
+      //for now, reos does not support boundary conditions on holes, so we just add the holes with null boundary condition
+      holeVert.boundaryCondition = nullptr; // no boundary condition for holes
+      holeVert.verticesIndex = holeVertice;
+      for ( int i : holeVertice )
+        holePolygon.append( mMesh->vertexPosition( i ) );
+      hole.append( holeVert );
+    }
+    if ( !ReosGeometryUtils::isClockwise( holePolygon ) )
+      hole = inverter( hole );
+
+    ret.append( hole );
+  }
+
+  return ret;
 }
 
 void ReosHydraulicStructure2D::restoreConfiguration( ReosHydraulicScheme *scheme )
@@ -1569,7 +1632,7 @@ ReosHydraulicNetworkElement *ReosHydraulicStructure2dFactory::decodeElement( con
 }
 
 ReosRoughnessStructure::ReosRoughnessStructure( const QString &mCrs )
-  : mStructure( ReosPolygonStructure::createPolygonStructure( mCrs ) )
+  : mStructure( ReosPolygonsClassified::createPolygonStructure( mCrs ) )
   , mDefaultRoughness( new ReosParameterDouble( tr( "Default roughness" ) ) )
 {
   mDefaultRoughness->setDisplayPrecision( 3 );
@@ -1577,7 +1640,7 @@ ReosRoughnessStructure::ReosRoughnessStructure( const QString &mCrs )
 }
 
 ReosRoughnessStructure::ReosRoughnessStructure( const ReosEncodedElement &encodedElement )
-  : mStructure( ReosPolygonStructure::createPolygonStructure( encodedElement.getEncodedData( QStringLiteral( "structure" ) ) ) )
+  : mStructure( ReosPolygonsClassified::createPolygonStructure( encodedElement.getEncodedData( QStringLiteral( "structure" ) ) ) )
   , mDefaultRoughness( ReosParameterDouble::decode( encodedElement.getEncodedData( QStringLiteral( "default-roughness" ) ), false, tr( "Default roughness" ), this ) )
 {}
 
@@ -1596,7 +1659,7 @@ ReosParameterDouble *ReosRoughnessStructure::defaultRoughness() const
   return mDefaultRoughness;
 }
 
-ReosPolygonStructure *ReosRoughnessStructure::structure() const
+ReosPolygonsClassified *ReosRoughnessStructure::structure() const
 {
   return mStructure.get();
 }

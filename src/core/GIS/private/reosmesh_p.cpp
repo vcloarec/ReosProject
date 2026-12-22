@@ -1416,7 +1416,7 @@ ReosProcess *ReosMeshFrame_p::applyTopographyOnVertices( ReosTopographyCollectio
   return process.release();
 }
 
-void ReosMeshFrame_p::applyDemOnVertices( ReosDigitalElevationModel *dem, const QString &destinationCrs )
+void ReosMeshFrame_p::applyDemOnVertices( ReosDigitalElevationModelRaster *dem, const QString &destinationCrs )
 {
   if ( mMeshLayer->isEditable() )
     stopFrameEditing( true );
@@ -1920,9 +1920,9 @@ QgsMeshDataBlock ReosResultDataset::areFacesActive( int faceIndex, int count ) c
 
   const QVector<int> &sourceValues = mSimulationResult->activeFaces( mDatasetIndex );
 
-  int valueCount = std::min( count, sourceValues.size() - faceIndex );
+  int valueCount = std::min( count, static_cast<int>( sourceValues.size() ) - faceIndex );
   QVector<int> values( valueCount );
-  memcpy( values.data(), &( sourceValues[faceIndex] ), count * sizeof( int ) );
+  memcpy( values.data(), &( sourceValues[faceIndex] ), valueCount * sizeof( int ) );
   QgsMeshDataBlock ret( QgsMeshDataBlock::ActiveFlagInteger, valueCount );
   ret.setActive( values );
 

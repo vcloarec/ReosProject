@@ -1,4 +1,4 @@
-﻿/***************************************************************************
+/***************************************************************************
   reospolylinesstructure_p.h - ReosPolylinesStructure_p
 
  ---------------------
@@ -22,8 +22,10 @@
 
 #include <qgsvectorlayer.h>
 #include <qgscoordinatetransform.h>
+#include <qgsmapsettings.h>
 
 #include "reospolylinesstructure.h"
+#include "reosgeometrycomplex_p.h"
 
 class ReosPolylineStructureVectorLayerUndoCommandRemoveLine;
 class ReosPolylineStructureVectorLayerUndoCommandAddLine;
@@ -32,13 +34,14 @@ typedef QgsFeatureId SegmentId;
 
 #define InvalidSegment std::numeric_limits<SegmentId>::max()
 
-
 class ReosStructureVertexHandler_p : public ReosGeometryStructureVertex
 {
   public:
     ReosStructureVertexHandler_p( QgsVectorLayer *source, QgsFeatureId fid, int pos );
 
     QPointF position( const QgsCoordinateTransform &transform = QgsCoordinateTransform() );
+
+    void invalidateCachedPosition() { mCachedPosition.reset(); }
 
     SegmentId firstLinkedLine( int posInLine ) const;
 
@@ -82,6 +85,7 @@ class ReosStructureVertexHandler_p : public ReosGeometryStructureVertex
 
     QList<PositionInFeature> mLinkedSegments;
     QgsVectorLayer *mSource = nullptr;
+    std::unique_ptr<QgsPoint> mCachedPosition;
 
     friend class ReosPolylineStructureVectorLayerUndoCommandMergeVertex;
 };
@@ -91,26 +95,7 @@ typedef std::shared_ptr<ReosStructureVertexHandler_p> VertexS;
 typedef std::weak_ptr<ReosStructureVertexHandler_p> VertexW;
 typedef std::array<VertexS, 2> Segment;
 
-class ReosGeometryStructure_p
-{
-  protected:
-    std::unique_ptr<QgsVectorLayer> mVectorLayer;
-
-    ReosGeometryStructure_p() = default;
-    ReosGeometryStructure_p( const QString &type, const QString &wktCrs );
-
-    QgsPointXY toLayerCoordinates( const ReosSpatialPosition &position ) const;
-    QgsPointXY transformCoordinates( const QPointF &position, const QgsCoordinateTransform &transform ) const;
-    QgsPointXY transformCoordinates( const QgsPointXY &position, const QgsCoordinateTransform &transform ) const;
-    const QgsCoordinateTransform toLayerTransform( const QString &crs ) const;
-    const QgsCoordinateTransform toDestinationTransform( const QString &destinationCrs ) const;
-    ReosMapExtent extent( const QString &destinationCrs ) const;
-    QgsRectangle layerZone( const ReosMapExtent &zone ) const;
-    QString crs() const;
-};
-
-
-class ReosPolylineStructureVectorLayer : public ReosPolylinesStructure, private ReosGeometryStructure_p
+class ReosPolylineStructureVectorLayer : public ReosPolylinesStructure, private ReosGeometryComplex_p
 {
     Q_OBJECT
   public:
@@ -126,6 +111,7 @@ class ReosPolylineStructureVectorLayer : public ReosPolylinesStructure, private 
     QLineF line( qint64 lineId, const QString &destinationCrs = QString() ) const override;
 
     QPolygonF boundary( const QString &destinationCrs = QString() ) const override;
+    QList<ReosGeometryStructureVertex *> boundaryVertices() const override;
     QString boundaryClassId( int i ) const override;
 
     void reset( const Data &data, const QString &crs ) override;
@@ -151,7 +137,7 @@ class ReosPolylineStructureVectorLayer : public ReosPolylinesStructure, private 
     ReosMapExtent extent( const QString &crs ) const override;
     QPolygonF searchPolygon( const ReosSpatialPosition &position, bool allowBoundary = true ) const override;
     void addHolePoint( const ReosSpatialPosition &position ) override;
-    QList<QPointF> holePoints( const QString &destinationCrs ) const override;
+    QList<ReosHolePoint> holePoints( const QString &destinationCrs ) const override;
     int searchHolePoint( const ReosMapExtent &zone ) const override;
     void moveHolePoint( int index, const ReosSpatialPosition &position ) override;
     void removeHolePoint( int index ) override;
@@ -167,8 +153,9 @@ class ReosPolylineStructureVectorLayer : public ReosPolylinesStructure, private 
     void removeBoundaryCondition( const QString &classID ) override;
 
     void changeClassValue( const QString &classId, const QVariant &value ) override;
+    QVariant classValue( const QString &classId ) const override;
     QStringList classes() const override;
-    QRectF classExtent( const QString &classId, const QString &destinationCrs ) const;
+    QRectF classExtent( const QString &classId, const QString &destinationCrs ) const override;
     QPointF boundaryConditionCenter( const QString &clId, const QString &destinationCrs ) const override;
 
     QVariant value( const QString &classId ) const override;
@@ -184,6 +171,8 @@ class ReosPolylineStructureVectorLayer : public ReosPolylinesStructure, private 
     bool isOnBoundary( const Segment &seg ) const;
     void setTolerance( double tolerance, const QString &wktCrs = QString() );
 
+    void render( void *mapSetting, QPainter *painter, bool highlight, const QPointF &highlightPosition ) const override;
+
   private:
     ReosPolylineStructureVectorLayer() = default;
 
@@ -194,25 +183,31 @@ class ReosPolylineStructureVectorLayer : public ReosPolylinesStructure, private 
     double mTolerance = 0.01;
     QVariantMap mClassIds;
     // *******************************************
+    // Cache attributes **************************
     mutable bool mRawLinesDirty = true;
     mutable QString mCurrentLineCrs;
     mutable QVector<QLineF> mRawLines;
 
+    mutable QPolygonF mBoundaryPolygonCache;
+    mutable QMap<int, QString> mBoundaryClassIdCache;
+    mutable QString mBoundaryPolygonCacheCrs;
+
+    mutable QList<ReosHolePoint> mTransformedHolePointsCache;
+    mutable QString mTransformedHolePointsCacheCrs;
+
     mutable QCache<VertexP, VertexW> mVerticesBoundaryRequest;
+    // *******************************************
     VertexP boundaryVertex( VertexP vert ) const;
 
     VertexS purposeVertex( const QgsPointXY &point, double toleranceInLayerSystem );
     VertexS createVertex( QgsFeatureId id, int positionInFeature );
     VertexS insertVertexPrivate( const QgsPointXY &point, qint64 lineId );
 
-    QgsFeatureIterator closeLines( const ReosMapExtent &zone, QgsRectangle &rect ) const;
-    QgsFeatureIterator closeLinesInLayerCoordinate( const QgsRectangle &rectLayer ) const;
-
     //! Search for the closest line pointed by \a it and in the extent \a rect and return the distance \a dist
     bool closestLine( QgsFeatureIterator &it, const QgsRectangle &rect, SegmentId &lineId, double *distance = nullptr ) const;
 
     VertexS searchForVertexPrivate( QgsFeatureIterator &it, const QgsRectangle &rect ) const;
-    QList<ReosStructureVertexHandler_p *> neighorsVertices( ReosGeometryStructureVertex *vertex, QList<SegmentId> &fids ) const;
+    QList<ReosStructureVertexHandler_p *> neighborsVertices( ReosGeometryStructureVertex *vertex, QList<SegmentId> &fids ) const;
 
     Segment idToSegment( SegmentId id ) const;
     VertexS idToVertex( SegmentId id, int pos );
@@ -237,7 +232,7 @@ class ReosPolylineStructureVectorLayer : public ReosPolylinesStructure, private 
     QList<VertexP> searchVerticesPolygon( const QgsPointXY &layerPoint, bool allowBoundary = true ) const;
 
     QString classId( SegmentId id ) const;
-    QgsFeatureIds classIdToSegments( const QString &classId );
+    QgsFeatureIds classIdToSegments( const QString &classId ) const;
 
     QList<VertexP> boundaryFromClassId( const QString &clId ) const;
 

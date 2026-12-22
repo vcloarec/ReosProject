@@ -192,9 +192,8 @@ void ReosMapToolEditPolylineStructure_p::canvasMoveEvent( QgsMapMouseEvent *e )
         mCurrentVertex = mStructure->searchForVertex( sr );
         if ( mCurrentVertex )
         {
-          mSnappingIndicator->setMatch( QgsPointLocator::Match() );
+          mSnappingIndicator->setMatch( QgsPointLocator::Match() ); //TODO check if this line is necessary
           const QPointF &position = mStructure->vertexPosition( mCurrentVertex, mapCrs() );
-          qDebug() << mCurrentPosition << position;
           if ( mCurrentState == AddingLines )
             moveAddingLineRubberBand( position );
           mVertexMarker->setCenter( position );
@@ -207,7 +206,7 @@ void ReosMapToolEditPolylineStructure_p::canvasMoveEvent( QgsMapMouseEvent *e )
           mMovingHolePointIndex = mStructure->searchHolePoint( sr );
           if ( mMovingHolePointIndex != -1 )
           {
-            const QPointF holePointPosition = mStructure->holePoints( mapCrs() ).at( mMovingHolePointIndex );
+            const QPointF holePointPosition = mStructure->holePoints( mapCrs() ).at( mMovingHolePointIndex ).position;
             mVertexMarker->setCenter( holePointPosition );
             mVertexMarker->setVisible( true );
             return;

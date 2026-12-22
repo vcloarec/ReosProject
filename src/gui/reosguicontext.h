@@ -46,12 +46,6 @@ class REOSGUI_EXPORT ReosGuiContext
     ReosMapItem *mapItems( const QString &description ) const;
     void addMapItems( ReosMapItem *mapItems );
 
-    void addAction( QAction *action );
-    QList<QAction * > actions() const;
-
-    void addActionToMainToolBar( const QString &key, QAction *action ) const;
-    void addMainToolBar( const QString key, QToolBar *stylingToolBar );
-
   private:
     ReosMap *mMap = nullptr;
     QWidget *mParent = nullptr;

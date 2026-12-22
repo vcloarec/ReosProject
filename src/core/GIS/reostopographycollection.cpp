@@ -33,51 +33,77 @@ ReosTopographyCollection *ReosTopographyCollection::createTopographyCollection( 
 
 int ReosTopographyCollection::topographyCount() const
 {
-  return mTopographyIds.count();
+  return static_cast<int>( mTopographyDescriptions.size() );
 }
 
 QString ReosTopographyCollection::topographyName( int index ) const
 {
-  return mGisEngine->layerName( mTopographyIds.at( index ) );
+  return mTopographyDescriptions.at( static_cast<size_t>( index ) )->name( mGisEngine );
 }
 
 
 QString ReosTopographyCollection::topographyId( int index ) const
 {
-  return mTopographyIds.at( index );
+  return mTopographyDescriptions.at( static_cast<size_t>( index ) )->id();
 }
 
 void ReosTopographyCollection::insertTopography( int index, const QString &topographyId )
 {
-  mTopographyIds.insert( index, topographyId );
+  std::unique_ptr<ReosTopographyDescriptionRaster> newTopo( new ReosTopographyDescriptionRaster( topographyId ) );
+  mTopographyDescriptions.insert( mTopographyDescriptions.begin() + static_cast<size_t>( index ), std::move( newTopo ) );
+  emit dataChanged();
+}
+
+void ReosTopographyCollection::insertMeshTopography( int index, const QString &topographyId, const QString &zDatasetName )
+{
+  std::unique_ptr<ReosTopographyDescriptionMesh> newTopo( new ReosTopographyDescriptionMesh( topographyId, zDatasetName ) );
+  mTopographyDescriptions.insert( mTopographyDescriptions.begin() + static_cast<size_t>( index ), std::move( newTopo ) );
   emit dataChanged();
 }
 
 void ReosTopographyCollection::removeTopography( int index )
 {
-  mTopographyIds.removeAt( index );
+  mTopographyDescriptions.erase( mTopographyDescriptions.begin() + static_cast<size_t>( index ) );
   emit dataChanged();
 }
 
 void ReosTopographyCollection::removeTopography( const QString &topographyId )
 {
-  if ( mTopographyIds.contains( topographyId ) )
+  for ( auto mTopographyDescription = mTopographyDescriptions.begin(); mTopographyDescription != mTopographyDescriptions.end(); ++mTopographyDescription )
   {
-    mTopographyIds.removeOne( topographyId );
-    emit dataChanged();
+    if ( ( *mTopographyDescription )->id() == topographyId )
+    {
+      mTopographyDescriptions.erase( mTopographyDescription );
+      emit dataChanged();
+      return;
+    }
   }
 }
 
 void ReosTopographyCollection::moveTopoGraphyTo( const QString &topographyId, int destIndex )
 {
-  int originIndex = mTopographyIds.indexOf( topographyId );
-  mTopographyIds.move( originIndex, destIndex );
-  emit dataChanged();
+  for ( auto mTopographyDescription = mTopographyDescriptions.begin(); mTopographyDescription != mTopographyDescriptions.end(); ++mTopographyDescription )
+  {
+    if ( ( *mTopographyDescription )->id() == topographyId )
+    {
+      std::unique_ptr<ReosTopographyDescription> topo( std::move( *mTopographyDescription ) );
+      mTopographyDescriptions.erase( mTopographyDescription );
+      mTopographyDescriptions.insert( mTopographyDescriptions.begin() + static_cast<size_t>( destIndex ), std::move( topo ) );
+      emit dataChanged();
+      return;
+    }
+  }
 }
 
 bool ReosTopographyCollection::contains( const QString &topographyId ) const
 {
-  return mTopographyIds.contains( topographyId );
+  for ( auto mTopographyDescription = mTopographyDescriptions.begin(); mTopographyDescription != mTopographyDescriptions.end(); ++mTopographyDescription )
+  {
+    if ( ( *mTopographyDescription )->id() == topographyId )
+      return true;
+  }
+
+  return false;
 }
 
 QPixmap ReosTopographyCollection::icon( const QString &layerId ) const
@@ -106,7 +132,13 @@ ReosEncodedElement ReosTopographyCollection::encode() const
 {
   ReosEncodedElement element( QStringLiteral( "topography-collection" ) );
 
-  element.addData( QStringLiteral( "topography-id" ), mTopographyIds );
+  QList<ReosEncodedElement> encodedDescritpions;
+  for ( std::unique_ptr<ReosTopographyDescription> const &description : mTopographyDescriptions )
+  {
+    encodedDescritpions.append( description->encode() );
+  }
+  element.addListEncodedData( QStringLiteral( "topography-descriptions" ), encodedDescritpions );
+  //element.addData( QStringLiteral( "topography-id" ), mTopographyIds );
   element.addEncodedData( QStringLiteral( "auto-apply" ), mAutoApply->encode() );
   return element;
 }
@@ -120,11 +152,7 @@ ReosTopographyCollection::ReosTopographyCollection( ReosGisEngine *gisEngine, QO
   if ( mGisEngine )
   {
     connect( gisEngine, &ReosGisEngine::layerRemoved, this, [this]( const QString &layerId ) {
-      if ( mTopographyIds.contains( layerId ) )
-      {
-        mTopographyIds.removeOne( layerId );
-        emit dataChanged();
-      }
+      mTopographyDescriptions.erase( std::remove_if( mTopographyDescriptions.begin(), mTopographyDescriptions.end(), [layerId]( const std::unique_ptr<ReosTopographyDescription> &description ) { return description->id() == layerId; } ), mTopographyDescriptions.end() );
     } );
   }
 }
@@ -138,13 +166,30 @@ ReosTopographyCollection::ReosTopographyCollection( const ReosEncodedElement &el
 
   if ( element.description() == QStringLiteral( "topography-collection" ) )
   {
-    element.getData( "topography-id", mTopographyIds );
-
-    int i = 0;
-    while ( i < mTopographyIds.count() )
+    if ( element.hasEncodedData( u"topography-id"_s ) ) //to keep compatibility with old version
     {
-      if ( !mGisEngine->hasValidLayer( mTopographyIds.at( i ) ) )
-        mTopographyIds.removeAt( i );
+      QStringList topoIds;
+      element.getData( u"topography-id"_s, topoIds );
+      for ( const QString &id : std::as_const((topoIds ))
+        mTopographyDescriptions.push_back( std::unique_ptr<ReosTopographyDescription>( new ReosTopographyDescriptionRaster( id ) ) );
+    }
+
+    if ( element.hasEncodedData( u"topography-descriptions"_s ) )
+    {
+      QList<ReosEncodedElement> encodedDescriptions = element.getListEncodedData( u"topography-descriptions"_s );
+      for ( const ReosEncodedElement &encodedDescription : encodedDescriptions )
+      {
+        std::unique_ptr<ReosTopographyDescription> description = ReosTopographyDescription::decode( encodedDescription );
+        if ( description )
+          mTopographyDescriptions.push_back( std::move( description ) );
+      }
+    }
+
+    size_t i = 0;
+    while ( i < mTopographyDescriptions.size() )
+    {
+      if ( !mGisEngine->hasValidLayer( mTopographyDescriptions.at( i )->id() ) )
+        mTopographyDescriptions.erase( mTopographyDescriptions.begin() + i );
       else
         ++i;
     }
@@ -274,4 +319,100 @@ void ReosTopographyCollectionListModel::onCollectionChanged()
 {
   beginResetModel();
   endResetModel();
+}
+
+ReosTopographyDescription::ReosTopographyDescription()
+{
+}
+
+ReosTopographyDescription::~ReosTopographyDescription()
+{
+}
+
+std::unique_ptr<ReosTopographyDescription> ReosTopographyDescription::decode( const ReosEncodedElement &element )
+{
+  if ( element.description() == u"raster-topography"_s )
+    return std::unique_ptr<ReosTopographyDescription>( new ReosTopographyDescriptionRaster( element ) );
+
+  return nullptr;
+}
+
+ReosTopographyDescriptionRaster::ReosTopographyDescriptionRaster( const QString &layerId )
+{
+  mLayerId = layerId;
+}
+
+ReosTopographyDescriptionRaster::ReosTopographyDescriptionRaster( const ReosEncodedElement &element )
+{
+  if ( element.description() == u"raster-topography"_s )
+  {
+    element.getData( QStringLiteral( "layer-id" ), mLayerId );
+  }
+}
+
+QString ReosTopographyDescriptionRaster::name( ReosGisEngine *engine ) const
+{
+  return engine->layerName( mLayerId );
+}
+
+Reos::TopographyType ReosTopographyDescriptionRaster::type() const
+{
+  return Reos::TopographyType::Raster;
+}
+
+ReosDigitalElevationModel *ReosTopographyDescriptionRaster::createDem( ReosGisEngine *gisEngine ) const
+{
+  return gisEngine->getDigitalElevationModelFromRaster( mLayerId );
+}
+
+ReosEncodedElement ReosTopographyDescriptionRaster::encode() const
+{
+  ReosEncodedElement ret( u"raster-topography"_s );
+  ret.addData( QStringLiteral( "layer-id" ), mLayerId );
+
+  return ret;
+}
+
+ReosTopographyDescriptionMesh::ReosTopographyDescriptionMesh( const QString &layerId, const QString &zDatasetName )
+  : mLayerId( layerId )
+  , mDatasetName( zDatasetName )
+{
+}
+
+ReosTopographyDescriptionMesh::ReosTopographyDescriptionMesh( const ReosEncodedElement &element )
+{
+  if ( element.description() == u"raster-topography"_s )
+  {
+    element.getData( QStringLiteral( "layer-id" ), mLayerId );
+    element.getData( QStringLiteral( "z-dataset-name" ), mDatasetName );
+  }
+}
+
+QString ReosTopographyDescriptionMesh::name( ReosGisEngine *gisEngine ) const
+{
+  return gisEngine->layerName( mLayerId );
+}
+
+Reos::TopographyType ReosTopographyDescriptionMesh::type() const
+{
+  return Reos::TopographyType::Mesh;
+}
+
+ReosDigitalElevationModel *ReosTopographyDescriptionMesh::createDem( ReosGisEngine *gisEngine ) const
+{
+  return gisEngine->getDigitalElevationModelFromMesh( mLayerId, mDatasetName );
+}
+
+QString ReosTopographyDescriptionMesh::id() const
+{
+  return mLayerId;
+}
+
+ReosEncodedElement ReosTopographyDescriptionMesh::encode() const
+{
+  ReosEncodedElement ret( u"mesh-topography"_s );
+  ret.addData( QStringLiteral( "layer-id" ), mLayerId );
+  ret.addData( QStringLiteral( "z-dataset-name" ), mDatasetName );
+
+  return ret;
 }
